@@ -32,14 +32,14 @@ fn App() -> impl IntoView {
     let a = store.produce(|draft| draft.age = 31);
     let b = store.produce(|draft| draft.age = 32);
 
-    assert_eq!(store.committed.get().age, 30);
-    assert_eq!(store.draft.get().age, 32);
+    assert_eq!(store.committed().age, 30);
+    assert_eq!(store.draft().age, 32);
 
     b.commit();
-    assert_eq!(store.committed.get().age, 32);
-    assert_eq!(store.draft.get().age, 31);
+    assert_eq!(store.committed().age, 32);
+    assert_eq!(store.draft().age, 31);
 
-    view! { <p>{move || store.draft.get().age}</p> }
+    view! { <p>{move || store.draft().age}</p> }
 }
 ```
 
@@ -54,11 +54,11 @@ The cats model is a normal Rust struct. The `produce_with` closure adds the new 
 
 ```rust
 let store = liminal::use_store(Model { cats: vec![] });
-let transaction = store.produce(|model| {
-    model.cats.push(Cat { name: "Pip" });
+let transaction = store.produce(|draft| {
+    draft.cats.push(Cat { name: "Pip" });
 });
 
-store.draft.get();    // reactive pending value
+store.draft();        // reactive pending value
 transaction.commit(); // committed value changes and signals refresh
 ```
 
@@ -77,9 +77,9 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 ## API
 
 ```rust
-store.committed.get();                                  // committed signal
-store.draft.get();                                      // latest pending signal
-store.pending.get();                                    // any pending annotation
+store.committed();                                      // committed value
+store.draft();                                          // latest pending value
+store.pending();                                        // any pending annotation
 let transaction = store.produce(|draft| { /* mutate the model */ });
 let replacement = store.produce_with(Op::Replace, |draft| { /* mutate the model */ });
 transaction.commit();                                   // resolve an annotation

@@ -16,9 +16,9 @@ pub struct FieldSignals<T> {
 #[derive(Clone)]
 pub struct Store<T> {
     state: Arc<State<T>>,
-    pub committed: ReadSignal<T>,
-    pub draft: ReadSignal<T>,
-    pub pending: ReadSignal<bool>,
+    committed_signal: ReadSignal<T>,
+    draft_signal: ReadSignal<T>,
+    pending_signal: ReadSignal<bool>,
     refresh: Callback<()>,
 }
 
@@ -26,6 +26,30 @@ impl<T> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
+    pub fn committed(&self) -> T {
+        self.committed_signal.get()
+    }
+
+    pub fn draft(&self) -> T {
+        self.draft_signal.get()
+    }
+
+    pub fn pending(&self) -> bool {
+        self.pending_signal.get()
+    }
+
+    pub fn committed_signal(&self) -> ReadSignal<T> {
+        self.committed_signal
+    }
+
+    pub fn draft_signal(&self) -> ReadSignal<T> {
+        self.draft_signal
+    }
+
+    pub fn pending_signal(&self) -> ReadSignal<bool> {
+        self.pending_signal
+    }
+
     pub fn produce<F>(&self, mutate: F) -> Transaction<T>
     where
         F: FnOnce(&mut T),
@@ -37,7 +61,7 @@ where
     where
         F: FnOnce(&mut T),
     {
-        let mut draft = self.draft.get();
+        let mut draft = self.draft();
         mutate(&mut draft);
         let process = self.state.process();
         self.state.model.annotate_with(process, draft, op);
@@ -103,9 +127,9 @@ where
 
     Store {
         state,
-        committed,
-        draft,
-        pending,
+        committed_signal: committed,
+        draft_signal: draft,
+        pending_signal: pending,
         refresh,
     }
 }
