@@ -19,7 +19,7 @@ liminal = "0.1"
 
 ```rust
 use leptos::prelude::*;
-use liminal::use_store;
+use liminal::{use_store, Transaction};
 
 #[derive(Clone)]
 struct Model {
@@ -29,17 +29,34 @@ struct Model {
 #[component]
 fn App() -> impl IntoView {
     let store = use_store(Model { age: 30 });
-    let a = store.produce(|draft| draft.age = 31);
-    let b = store.produce(|draft| draft.age = 32);
+    let (transaction, set_transaction) = signal(None::<Transaction<Model>>);
+    let produce_store = store.clone();
+    let produce_setter = set_transaction.clone();
+    let produce = move |_| {
+        let transaction = produce_store.produce(|draft| draft.age += 1);
+        produce_setter.set(Some(transaction));
+    };
+    let settle = move |_| {
+        if let Some(transaction) = transaction.get() {
+            transaction.commit();
+            set_transaction.set(None);
+        }
+    };
+    let model_store = store.clone();
+    let draft_store = store.clone();
+    let produce_button_store = store.clone();
+    let settle_button_store = store.clone();
 
-    assert_eq!(store.model().age, 30);
-    assert_eq!(store.draft().age, 32);
-
-    b.commit();
-    assert_eq!(store.model().age, 32);
-    assert_eq!(store.draft().age, 31);
-
-    view! { <p>{move || store.draft().age}</p> }
+    view! {
+        <p>"Committed: " {move || model_store.model().age}</p>
+        <p>"Draft: " {move || draft_store.draft().age}</p>
+        <button on:click=produce disabled=move || produce_button_store.pending()>
+            "Increment age"
+        </button>
+        <button on:click=settle disabled=move || !settle_button_store.pending()>
+            "Settle"
+        </button>
+    }
 }
 ```
 
