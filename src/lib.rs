@@ -9,28 +9,6 @@ use std::sync::{Arc, RwLock};
 
 pub type ProcessId = u64;
 
-/// A value explicitly marked as provisional.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Pending<T>(pub T);
-
-pub fn pending<T>(value: T) -> Pending<T> {
-    Pending(value)
-}
-
-#[macro_export]
-macro_rules! pending {
-    ($value:expr) => {
-        $crate::pending($value)
-    };
-}
-
-#[macro_export]
-macro_rules! produce {
-    ($field:expr, $process:expr, $op:expr, $value:expr) => {
-        $field.annotate_pending($process, $op, $crate::pending!($value))
-    };
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Op {
     Add,
@@ -102,15 +80,16 @@ impl<T> Field<T> {
         self.pending.read().unwrap().values().any(|a| a.op == op)
     }
 
-    /// Add or replace an annotation. Re-inserting moves this process to the end.
-    pub fn annotate(&self, process: ProcessId, op: Op, value: T) {
+    /// Add or replace an update annotation. Re-inserting moves this process to the end.
+    pub fn annotate(&self, process: ProcessId, value: T) {
+        self.annotate_with(process, value, Op::Update);
+    }
+
+    /// Add or replace an annotation with an explicit operation.
+    pub fn annotate_with(&self, process: ProcessId, value: T, op: Op) {
         let mut pending = self.pending.write().unwrap();
         pending.shift_remove(&process);
         pending.insert(process, Annotation { op, value });
-    }
-
-    pub fn annotate_pending(&self, process: ProcessId, op: Op, value: Pending<T>) {
-        self.annotate(process, op, value.0);
     }
 
     pub fn commit(&self, process: ProcessId) -> Option<T>
@@ -161,8 +140,8 @@ mod tests {
         let state = State::new(30_u64);
         let a = state.process();
         let b = state.process();
-        state.model.annotate(a, Op::Update, 31);
-        state.model.annotate(b, Op::Update, 32);
+        state.model.annotate(a, 31);
+        state.model.annotate(b, 32);
         assert_eq!(state.model.get(), 30);
         assert_eq!(state.model.draft(), 32);
         assert!(state.model.pending());
@@ -178,9 +157,9 @@ mod tests {
         let state = State::new("settled");
         let a = state.process();
         let b = state.process();
-        state.model.annotate(a, Op::Update, "a1");
-        state.model.annotate(b, Op::Update, "b1");
-        state.model.annotate(a, Op::Update, "a2");
+        state.model.annotate(a, "a1");
+        state.model.annotate(b, "b1");
+        state.model.annotate(a, "a2");
         assert_eq!(state.model.draft(), "a2");
         assert_eq!(state.model.draft_for(b), Some("b1"));
     }

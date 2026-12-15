@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/liminal-state-layers.png" alt="Three translucent state layers over a committed base" width="760">
+  <img src="media/liminal-state-layers.png" alt="A playful mascot moving through committed and pending state layers" width="360">
 </p>
 
 # Liminal
@@ -16,14 +16,14 @@ liminal = "0.1"
 ```
 
 ```rust
-use liminal::{pending, Op, State};
+use liminal::{Op, State};
 
 let state = State::new(30_u64);
 let a = state.process();
 let b = state.process();
 
-state.model.annotate_pending(a, Op::Update, pending!(31));
-state.model.annotate_pending(b, Op::Update, pending!(32));
+state.model.annotate(a, 31);
+state.model.annotate(b, 32);
 
 assert_eq!(state.model.get(), 30);
 assert_eq!(state.model.draft(), 32);
@@ -35,7 +35,7 @@ assert_eq!(state.model.draft(), 31);
 
 ## The Leptos example
 
-The cats example uses a `Cats` model and the `use_field` hook to make the two views visible. The pending marker is attached to the actual value being changed:
+The cats example uses a `Model` struct and the exported `use_store` hook to make the two views visible. The pending annotation is attached to the actual model value being changed:
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -68,8 +68,12 @@ state.model.is(Op::Update);         // any pending update
 state.model.commit(process);       // resolve an annotation
 state.model.rollback(process);     // remove an annotation
 
-// The Leptos adapter exposes committed, draft, and pending as signals.
-let view = liminal::leptos::use_field(state.model.clone());
+state.model.annotate(process, value);                    // defaults to Update
+state.model.annotate_with(process, value, Op::Replace);  // explicit operation
+
+// The Leptos adapter exports committed, draft, and pending as signals.
+let store = liminal::use_store(Model { cats: vec![] });
+store.draft.get();                 // reactive Leptos signal
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.
