@@ -26,7 +26,7 @@ impl<T> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
-    pub fn committed(&self) -> T {
+    pub fn model(&self) -> T {
         self.committed_signal.get()
     }
 

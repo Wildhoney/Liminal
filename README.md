@@ -32,11 +32,11 @@ fn App() -> impl IntoView {
     let a = store.produce(|draft| draft.age = 31);
     let b = store.produce(|draft| draft.age = 32);
 
-    assert_eq!(store.committed().age, 30);
+    assert_eq!(store.model().age, 30);
     assert_eq!(store.draft().age, 32);
 
     b.commit();
-    assert_eq!(store.committed().age, 32);
+    assert_eq!(store.model().age, 32);
     assert_eq!(store.draft().age, 31);
 
     view! { <p>{move || store.draft().age}</p> }
@@ -50,7 +50,7 @@ rustup target add wasm32-unknown-unknown
 cargo check --example cats
 ```
 
-The cats model is a normal Rust struct. The `produce_with` closure adds the new `Pip` item as a pending annotation; **Settle annotation** commits that actual item.
+The cats model is a normal Rust struct. Clicking **Add Pip** calls `produce_with` and adds the new item as a pending annotation; the button is disabled while that annotation is pending. **Settle annotation** commits it and re-enables the action.
 
 ```rust
 let store = liminal::use_store(Model { cats: vec![] });
@@ -77,7 +77,7 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 ## API
 
 ```rust
-store.committed();                                      // committed value
+store.model();                                          // committed value
 store.draft();                                          // latest pending value
 store.pending();                                        // any pending annotation
 let transaction = store.produce(|draft| { /* mutate the model */ });

@@ -138,6 +138,7 @@ mod tests {
     #[test]
     fn draft_uses_latest_pending_annotation() {
         let state = State::new(30_u64);
+        assert_eq!(state.model.draft(), 30);
         let a = state.process();
         let b = state.process();
         state.model.annotate(a, 31);
