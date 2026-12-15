@@ -1,0 +1,85 @@
+<p align="center">
+  <img src="media/liminal-state-layers.png" alt="Three translucent state layers over a committed base" width="760">
+</p>
+
+# Liminal
+
+> Reactive Rust state with transactional intent.
+
+Liminal keeps ordinary committed data separate from pending annotations. Its `.draft()` view returns the most recently annotated pending value, falling back to the committed value when no pending annotations remain.
+
+## Getting started
+
+```toml
+[dependencies]
+liminal = "0.1"
+```
+
+```rust
+use liminal::{Op, State};
+
+let state = State::new(30_u64);
+let a = state.process();
+let b = state.process();
+
+state.model.annotate(a, Op::Update, 31);
+state.model.annotate(b, Op::Update, 32);
+
+assert_eq!(state.model.get(), 30);
+assert_eq!(state.model.draft(), 32);
+
+state.model.commit(b);
+assert_eq!(state.model.get(), 32);
+assert_eq!(state.model.draft(), 31);
+```
+
+## The Leptos example
+
+The cats example uses a `Cats` model to make the two views visible:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo run --example cats --features leptos --target wasm32-unknown-unknown
+```
+
+The example renders committed cats and draft cats separately. Clicking **Annotate a cat** changes only the draft; **Settle annotation** commits it.
+
+## Resolution order
+
+| Action | Committed | `.draft()` | Pending |
+| --- | ---: | ---: | --- |
+| Initial state | 30 | 30 | — |
+| A annotates 31 | 30 | 31 | A |
+| B annotates 32 | 30 | 32 | A, B |
+| B resolves to 32 | 32 | 31 | A |
+| A rolls back | 32 | 32 | — |
+
+Notice that `.draft()` returns 31 after B resolves because A is still pending, even though the committed value is now 32.
+
+## API
+
+```rust
+state.model.get();                 // committed value
+state.model.draft();               // latest pending or committed
+state.model.draft_for(process);    // process-specific pending value
+state.model.pending();             // any outstanding annotations
+state.model.pending_count();       // number of outstanding annotations
+state.model.is(Op::Update);         // any pending update
+state.model.commit(process);       // resolve an annotation
+state.model.rollback(process);     // remove an annotation
+```
+
+The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.
+
+## About
+
+Liminal is a small Rust exploration of typed, reactive annotation state for optimistic UI and overlapping asynchronous work.
+
+### Topics
+
+`rust` `leptos` `state-management` `optimistic-updates` `reactive` `transactions`
+
+### License
+
+MIT
+

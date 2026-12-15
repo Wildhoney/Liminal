@@ -1,0 +1,24 @@
+[package]
+name = "liminal"
+version = "0.1.0"
+edition = "2021"
+description = "Reactive Rust state with transactional intent"
+license = "MIT"
+repository = "https://github.com/Wildhoney/Liminal"
+readme = "README.md"
+
+[dependencies]
+indexmap = "2.7"
+leptos = { version = "0.7", optional = true, features = ["csr"] }
+
+[features]
+default = []
+leptos = ["dep:leptos"]
+
+[[example]]
+name = "cats"
+required-features = ["leptos"]
+
+[dev-dependencies]
+pretty_assertions = "1.4"
+
