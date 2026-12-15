@@ -1,12 +1,12 @@
 use leptos::prelude::*;
-use liminal::{store, Op};
+use liminal::{store, Liminal, Op};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Cat {
     name: &'static str,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Liminal)]
 struct Model {
     cats: Vec<Cat>,
 }
@@ -39,13 +39,13 @@ fn App() -> impl IntoView {
             <section>
                 <p>"Committed cats: " {move || committed_store.model().cats.len()}</p>
                 <p>"Draft cats: " {move || draft_store.draft().cats.len()}</p>
-                <Show when=move || pending_store.pending()>
+                <Show when=move || pending_store.model().cats.pending()>
                     <p class="pending-cat">"Pip · pending"</p>
                 </Show>
-                <button on:click=add_cat disabled=move || add_button_store.pending()>
+                <button on:click=add_cat disabled=move || add_button_store.model().cats.pending()>
                     "Add Pip"
                 </button>
-                <button on:click=settle disabled=move || !settle_button_store.pending()>
+                <button on:click=settle disabled=move || !settle_button_store.model().cats.pending()>
                     "Settle annotation"
                 </button>
             </section>

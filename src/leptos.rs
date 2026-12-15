@@ -1,6 +1,6 @@
 //! Small Leptos bindings for turning a [`Field`](crate::Field) into signals.
 
-use crate::{Field, ProcessId, State};
+use crate::{Field, LiminalModel, ProcessId, State};
 use ::leptos::prelude::*;
 use std::sync::{Arc, RwLock};
 
@@ -27,8 +27,11 @@ impl<T> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
-    pub fn model(&self) -> T {
-        self.committed_signal.get()
+    pub fn model(&self) -> T::View
+    where
+        T: LiminalModel,
+    {
+        T::view(&self.committed_signal.get(), &self.draft())
     }
 
     pub fn draft(&self) -> T {
@@ -53,17 +56,20 @@ where
 
     pub fn produce<F>(&self, mutate: F) -> Transaction<T>
     where
-        F: FnOnce(&mut T),
+        T: LiminalModel,
+        F: FnOnce(&mut T::Draft),
     {
-        self.produce_with(crate::Op::Update, mutate)
+        self.produce_with(crate::Op::Update(()), mutate)
     }
 
-    pub fn produce_with<F>(&self, op: crate::Op, mutate: F) -> Transaction<T>
+    pub fn produce_with<F>(&self, op: crate::Op<()>, mutate: F) -> Transaction<T>
     where
-        F: FnOnce(&mut T),
+        T: LiminalModel,
+        F: FnOnce(&mut T::Draft),
     {
-        let mut draft = self.draft();
+        let mut draft = self.draft().draft();
         mutate(&mut draft);
+        let draft = T::finish(draft);
         let process = self.state.process();
         self.state.model.annotate_with(process, draft, op);
         *self.latest.write().unwrap() = Some(process);
@@ -127,7 +133,7 @@ where
 /// Create a signal-backed store inside a Leptos component or hook.
 pub fn store<T>(initial: T) -> Store<T>
 where
-    T: Clone + Send + Sync + 'static,
+    T: LiminalModel,
 {
     let state = Arc::new(State::new(initial));
     let field = state.model.clone();

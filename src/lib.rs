@@ -7,16 +7,126 @@ use indexmap::IndexMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
+extern crate self as liminal;
+
 pub type ProcessId = u64;
 
+/// Build an async Leptos event callback without manually spelling out the closure boilerplate.
+#[macro_export]
+macro_rules! callback {
+    (|$argument:pat_param| $body:block) => {{
+        move |$argument| async move $body
+    }};
+    ($body:block) => {{
+        move |_| async move $body
+    }};
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Op {
+pub enum Op<T = ()> {
     Add,
     Remove,
-    Update,
+    Update(T),
     Replace,
     Move,
     Sort,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DraftField<T> {
+    value: T,
+}
+
+impl<T> DraftField<T> {
+    pub fn new(value: T) -> Self {
+        Self { value }
+    }
+    pub fn into_value(self) -> T {
+        self.value
+    }
+}
+
+impl<T> std::ops::Deref for DraftField<T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
+}
+
+impl<T> std::ops::DerefMut for DraftField<T> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.value
+    }
+}
+
+impl<T> std::ops::AddAssign<T> for DraftField<T>
+where
+    T: std::ops::AddAssign<T>,
+{
+    fn add_assign(&mut self, rhs: T) {
+        self.value += rhs;
+    }
+}
+
+impl<T> std::ops::SubAssign<T> for DraftField<T>
+where
+    T: std::ops::SubAssign<T>,
+{
+    fn sub_assign(&mut self, rhs: T) {
+        self.value -= rhs;
+    }
+}
+
+impl<T> std::ops::AddAssign<Op<T>> for DraftField<T>
+where
+    T: std::ops::AddAssign<T>,
+{
+    fn add_assign(&mut self, rhs: Op<T>) {
+        if let Op::Update(value) = rhs {
+            self.value += value;
+        }
+    }
+}
+
+impl<T> std::ops::SubAssign<Op<T>> for DraftField<T>
+where
+    T: std::ops::SubAssign<T>,
+{
+    fn sub_assign(&mut self, rhs: Op<T>) {
+        if let Op::Update(value) = rhs {
+            self.value -= value;
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tracked<T> {
+    pub value: T,
+    pending: bool,
+}
+
+impl<T> Tracked<T> {
+    pub fn new(value: T, pending: bool) -> Self {
+        Self { value, pending }
+    }
+    pub fn pending(&self) -> bool {
+        self.pending
+    }
+}
+
+impl<T> std::ops::Deref for Tracked<T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
+}
+
+pub trait LiminalModel: Clone + Send + Sync + 'static {
+    type View: Clone + Send + Sync + 'static;
+    type Draft;
+    fn draft(&self) -> Self::Draft;
+    fn finish(draft: Self::Draft) -> Self;
+    fn view(committed: &Self, draft: &Self) -> Self::View;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -76,17 +186,21 @@ impl<T> Field<T> {
     pub fn pending_count(&self) -> usize {
         self.pending.read().unwrap().len()
     }
-    pub fn is(&self, op: Op) -> bool {
-        self.pending.read().unwrap().values().any(|a| a.op == op)
+    pub fn is(&self, op: Op<()>) -> bool {
+        self.pending
+            .read()
+            .unwrap()
+            .values()
+            .any(|a| std::mem::discriminant(&a.op) == std::mem::discriminant(&op))
     }
 
     /// Add or replace an update annotation. Re-inserting moves this process to the end.
     pub fn annotate(&self, process: ProcessId, value: T) {
-        self.annotate_with(process, value, Op::Update);
+        self.annotate_with(process, value, Op::Update(()));
     }
 
     /// Add or replace an annotation with an explicit operation.
-    pub fn annotate_with(&self, process: ProcessId, value: T, op: Op) {
+    pub fn annotate_with(&self, process: ProcessId, value: T, op: Op<()>) {
         let mut pending = self.pending.write().unwrap();
         pending.shift_remove(&process);
         pending.insert(process, Annotation { op, value });
@@ -112,6 +226,7 @@ impl<T> Field<T> {
 
 pub mod leptos;
 pub use leptos::{store, Store, Transaction};
+pub use liminal_macros::Liminal;
 
 #[derive(Debug)]
 pub struct State<T> {

@@ -19,37 +19,43 @@ liminal = "0.1"
 
 ```rust
 use leptos::prelude::*;
-use liminal::store;
+use liminal::{store, Liminal, Op};
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Liminal)]
 struct Model {
-    age: u64,
+    count: i64,
+    name: String,
 }
 
 #[component]
 fn App() -> impl IntoView {
-    let store = store(Model { age: 30 });
-    let produce_store = store.clone();
-    let produce = move |_| {
-        produce_store.produce(|draft| draft.age += 1);
+    let store = store(Model { count: 0, name: "Miso".into() });
+
+    let increment_store = store.clone();
+    let increment = liminal::callback! |_| {
+        increment_store.produce(|draft| draft.count += Op::Update(1));
+        sleep(Duration::from_secs(10)).await;
+        increment_store.produce(|draft| draft.count += 1);
     };
-    let settle_store = store.clone();
-    let settle = move |_| {
-        settle_store.settle();
+
+    let decrement_store = store.clone();
+    let decrement = liminal::callback! {
+        decrement_store.produce(|draft| draft.count -= Op::Update(1));
+        sleep(Duration::from_secs(10)).await;
+        decrement_store.produce(|draft| draft.count -= 1);
     };
-    let model_store = store.clone();
-    let draft_store = store.clone();
-    let produce_button_store = store.clone();
-    let settle_button_store = store.clone();
+    let increment_button_store = store.clone();
+    let decrement_button_store = store.clone();
 
     view! {
-        <p>"Committed: " {move || model_store.model().age}</p>
-        <p>"Draft: " {move || draft_store.draft().age}</p>
-        <button on:click=produce disabled=move || produce_button_store.pending()>
-            "Increment age"
+        <button on:click=decrement disabled=move || decrement_button_store.model().count.pending()>
+            "-"
         </button>
-        <button on:click=settle disabled=move || !settle_button_store.pending()>
-            "Settle"
+
+        <p>{store.model().count.value}</p>
+
+        <button on:click=increment disabled=move || increment_button_store.model().count.pending()>
+            "+"
         </button>
     }
 }

@@ -779,7 +779,17 @@ version = "0.1.0"
 dependencies = [
  "indexmap",
  "leptos",
+ "liminal-macros",
  "pretty_assertions",
+]
+
+[[package]]
+name = "liminal-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
