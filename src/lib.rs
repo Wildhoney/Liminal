@@ -9,6 +9,28 @@ use std::sync::{Arc, RwLock};
 
 pub type ProcessId = u64;
 
+/// A value explicitly marked as provisional.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pending<T>(pub T);
+
+pub fn pending<T>(value: T) -> Pending<T> {
+    Pending(value)
+}
+
+#[macro_export]
+macro_rules! pending {
+    ($value:expr) => {
+        $crate::pending($value)
+    };
+}
+
+#[macro_export]
+macro_rules! produce {
+    ($field:expr, $process:expr, $op:expr, $value:expr) => {
+        $field.annotate_pending($process, $op, $crate::pending!($value))
+    };
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Op {
     Add,
@@ -87,6 +109,10 @@ impl<T> Field<T> {
         pending.insert(process, Annotation { op, value });
     }
 
+    pub fn annotate_pending(&self, process: ProcessId, op: Op, value: Pending<T>) {
+        self.annotate(process, op, value.0);
+    }
+
     pub fn commit(&self, process: ProcessId) -> Option<T>
     where
         T: Clone,
@@ -104,6 +130,9 @@ impl<T> Field<T> {
             .is_some()
     }
 }
+
+#[cfg(feature = "leptos")]
+pub mod leptos;
 
 #[derive(Debug)]
 pub struct State<T> {

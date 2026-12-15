@@ -16,14 +16,14 @@ liminal = "0.1"
 ```
 
 ```rust
-use liminal::{Op, State};
+use liminal::{pending, Op, State};
 
 let state = State::new(30_u64);
 let a = state.process();
 let b = state.process();
 
-state.model.annotate(a, Op::Update, 31);
-state.model.annotate(b, Op::Update, 32);
+state.model.annotate_pending(a, Op::Update, pending!(31));
+state.model.annotate_pending(b, Op::Update, pending!(32));
 
 assert_eq!(state.model.get(), 30);
 assert_eq!(state.model.draft(), 32);
@@ -35,14 +35,14 @@ assert_eq!(state.model.draft(), 31);
 
 ## The Leptos example
 
-The cats example uses a `Cats` model to make the two views visible:
+The cats example uses a `Cats` model and the `use_field` hook to make the two views visible. The pending marker is attached to the actual value being changed:
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo run --example cats --features leptos --target wasm32-unknown-unknown
+cargo check --example cats --features leptos
 ```
 
-The example renders committed cats and draft cats separately. Clicking **Annotate a cat** changes only the draft; **Settle annotation** commits it.
+The example renders committed cats and draft cats separately. Clicking **Annotate a cat** marks the new `Pip` item as pending; **Settle annotation** commits that actual item.
 
 ## Resolution order
 
@@ -67,6 +67,9 @@ state.model.pending_count();       // number of outstanding annotations
 state.model.is(Op::Update);         // any pending update
 state.model.commit(process);       // resolve an annotation
 state.model.rollback(process);     // remove an annotation
+
+// The Leptos adapter exposes committed, draft, and pending as signals.
+let view = liminal::leptos::use_field(state.model.clone());
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.
