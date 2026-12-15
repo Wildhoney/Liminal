@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use liminal::{use_store, Op};
+use liminal::{store, Op};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Cat {
@@ -13,24 +13,18 @@ struct Model {
 
 #[component]
 fn App() -> impl IntoView {
-    let store = use_store(Model {
+    let store = store(Model {
         cats: vec![Cat { name: "Miso" }, Cat { name: "Juniper" }],
     });
-    let (transaction, set_transaction) = signal(None::<liminal::Transaction<Model>>);
     let add_store = store.clone();
-    let add_transaction = set_transaction.clone();
     let add_cat = move |_| {
-        let transaction = add_store.produce_with(Op::Add, |draft| {
+        add_store.produce_with(Op::Add, |draft| {
             draft.cats.push(Cat { name: "Pip" });
         });
-        add_transaction.set(Some(transaction));
     };
-    let settle_transaction = transaction.clone();
+    let settle_store = store.clone();
     let settle = move |_| {
-        if let Some(transaction) = settle_transaction.get() {
-            transaction.commit();
-            set_transaction.set(None);
-        }
+        settle_store.settle();
     };
     let committed_store = store.clone();
     let draft_store = store.clone();

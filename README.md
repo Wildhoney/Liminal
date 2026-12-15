@@ -19,7 +19,7 @@ liminal = "0.1"
 
 ```rust
 use leptos::prelude::*;
-use liminal::{use_store, Transaction};
+use liminal::store;
 
 #[derive(Clone)]
 struct Model {
@@ -28,19 +28,14 @@ struct Model {
 
 #[component]
 fn App() -> impl IntoView {
-    let store = use_store(Model { age: 30 });
-    let (transaction, set_transaction) = signal(None::<Transaction<Model>>);
+    let store = store(Model { age: 30 });
     let produce_store = store.clone();
-    let produce_setter = set_transaction.clone();
     let produce = move |_| {
-        let transaction = produce_store.produce(|draft| draft.age += 1);
-        produce_setter.set(Some(transaction));
+        produce_store.produce(|draft| draft.age += 1);
     };
+    let settle_store = store.clone();
     let settle = move |_| {
-        if let Some(transaction) = transaction.get() {
-            transaction.commit();
-            set_transaction.set(None);
-        }
+        settle_store.settle();
     };
     let model_store = store.clone();
     let draft_store = store.clone();
@@ -70,13 +65,13 @@ cargo check --example cats
 The cats model is a normal Rust struct. Clicking **Add Pip** calls `produce_with` and adds the new item as a pending annotation; the button is disabled while that annotation is pending. **Settle annotation** commits it and re-enables the action.
 
 ```rust
-let store = liminal::use_store(Model { cats: vec![] });
-let transaction = store.produce(|draft| {
+let store = liminal::store(Model { cats: vec![] });
+store.produce(|draft| {
     draft.cats.push(Cat { name: "Pip" });
 });
 
 store.draft();        // reactive pending value
-transaction.commit(); // committed value changes and signals refresh
+store.settle();       // committed value changes and signals refresh
 ```
 
 ## Resolution order
@@ -97,10 +92,9 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 store.model();                                          // committed value
 store.draft();                                          // latest pending value
 store.pending();                                        // any pending annotation
-let transaction = store.produce(|draft| { /* mutate the model */ });
-let replacement = store.produce_with(Op::Replace, |draft| { /* mutate the model */ });
-transaction.commit();                                   // resolve an annotation
-replacement.rollback();                                 // remove an annotation
+store.produce(|draft| { /* mutate the model */ });
+store.produce_with(Op::Replace, |draft| { /* mutate the model */ });
+store.settle();                                         // resolve the latest annotation
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.

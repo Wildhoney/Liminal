@@ -2,7 +2,7 @@
 
 use crate::{Field, ProcessId, State};
 use ::leptos::prelude::*;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 #[derive(Clone)]
 pub struct FieldSignals<T> {
@@ -16,6 +16,7 @@ pub struct FieldSignals<T> {
 #[derive(Clone)]
 pub struct Store<T> {
     state: Arc<State<T>>,
+    latest: Arc<RwLock<Option<ProcessId>>>,
     committed_signal: ReadSignal<T>,
     draft_signal: ReadSignal<T>,
     pending_signal: ReadSignal<bool>,
@@ -65,6 +66,7 @@ where
         mutate(&mut draft);
         let process = self.state.process();
         self.state.model.annotate_with(process, draft, op);
+        *self.latest.write().unwrap() = Some(process);
         self.refresh();
         Transaction {
             store: self.clone(),
@@ -74,12 +76,25 @@ where
 
     fn commit_process(&self, process: ProcessId) -> Option<T> {
         let result = self.state.model.commit(process);
+        if self.latest.read().unwrap().as_ref() == Some(&process) {
+            *self.latest.write().unwrap() = None;
+        }
         self.refresh();
         result
     }
 
     fn rollback_process(&self, process: ProcessId) -> bool {
         let result = self.state.model.rollback(process);
+        if self.latest.read().unwrap().as_ref() == Some(&process) {
+            *self.latest.write().unwrap() = None;
+        }
+        self.refresh();
+        result
+    }
+
+    pub fn settle(&self) -> Option<T> {
+        let process = self.latest.write().unwrap().take()?;
+        let result = self.state.model.commit(process);
         self.refresh();
         result
     }
@@ -110,7 +125,7 @@ where
 }
 
 /// Create a signal-backed store inside a Leptos component or hook.
-pub fn use_store<T>(initial: T) -> Store<T>
+pub fn store<T>(initial: T) -> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
@@ -127,6 +142,7 @@ where
 
     Store {
         state,
+        latest: Arc::new(RwLock::new(None)),
         committed_signal: committed,
         draft_signal: draft,
         pending_signal: pending,
