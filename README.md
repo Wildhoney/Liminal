@@ -24,11 +24,8 @@ use liminal::use_store;
 #[component]
 fn App() -> impl IntoView {
     let store = use_store(30_u64);
-    let a = store.transaction();
-    let b = store.transaction();
-
-    a.clone().annotate(31);
-    b.clone().annotate(32);
+    let a = store.produce(|draft| *draft = 31);
+    let b = store.produce(|draft| *draft = 32);
 
     assert_eq!(store.committed.get(), 30);
     assert_eq!(store.draft.get(), 32);
@@ -48,13 +45,14 @@ rustup target add wasm32-unknown-unknown
 cargo check --example cats
 ```
 
-The cats model is a normal Rust struct. Clicking **Annotate a cat** marks the new `Pip` item as pending; **Settle annotation** commits that actual item.
+The cats model is a normal Rust struct. The `produce_with` closure adds the new `Pip` item as a pending annotation; **Settle annotation** commits that actual item.
 
 ```rust
 let store = liminal::use_store(Model { cats: vec![] });
-let transaction = store.transaction();
+let transaction = store.produce(|model| {
+    model.cats.push(Cat { name: "Pip" });
+});
 
-transaction.clone().annotate(Model { cats: vec![Cat { name: "Pip" }] });
 store.draft.get();    // reactive pending value
 transaction.commit(); // committed value changes and signals refresh
 ```
@@ -77,11 +75,10 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 store.committed.get();                                  // committed signal
 store.draft.get();                                      // latest pending signal
 store.pending.get();                                    // any pending annotation
-let transaction = store.transaction();
-transaction.clone().annotate(value);                    // defaults to Update
-transaction.clone().annotate_with(value, Op::Replace);  // explicit operation
-transaction.clone().commit();                           // resolve an annotation
-transaction.rollback();                                 // remove an annotation
+let transaction = store.produce(|draft| { /* mutate the model */ });
+let replacement = store.produce_with(Op::Replace, |draft| { /* mutate the model */ });
+transaction.commit();                                   // resolve an annotation
+replacement.rollback();                                 // remove an annotation
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.

@@ -1,6 +1,5 @@
 use leptos::prelude::*;
-use liminal::leptos::use_store;
-use liminal::Op;
+use liminal::{use_store, Op};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Cat {
@@ -17,21 +16,9 @@ fn App() -> impl IntoView {
     let store = use_store(Model {
         cats: vec![Cat { name: "Miso" }, Cat { name: "Juniper" }],
     });
-    let transaction = store.transaction();
-    let add_transaction = transaction.clone();
-
-    let add_cat = move |_| {
-        add_transaction.clone().annotate_with(
-            Model {
-                cats: vec![
-                    Cat { name: "Miso" },
-                    Cat { name: "Juniper" },
-                    Cat { name: "Pip" },
-                ],
-            },
-            Op::Add,
-        );
-    };
+    let transaction = store.produce_with(Op::Add, |model| {
+        model.cats.push(Cat { name: "Pip" });
+    });
     let settle = move |_| {
         transaction.clone().commit();
     };
@@ -46,7 +33,6 @@ fn App() -> impl IntoView {
                 <Show when=move || store.pending.get()>
                     <p class="pending-cat">"Pip · pending"</p>
                 </Show>
-                <button on:click=add_cat>"Annotate a cat"</button>
                 <button on:click=settle>"Settle annotation"</button>
             </section>
         </main>

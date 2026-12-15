@@ -26,21 +26,26 @@ impl<T> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
-    pub fn transaction(&self) -> Transaction<T> {
+    pub fn produce<F>(&self, mutate: F) -> Transaction<T>
+    where
+        F: FnOnce(&mut T),
+    {
+        self.produce_with(crate::Op::Update, mutate)
+    }
+
+    pub fn produce_with<F>(&self, op: crate::Op, mutate: F) -> Transaction<T>
+    where
+        F: FnOnce(&mut T),
+    {
+        let mut draft = self.draft.get();
+        mutate(&mut draft);
+        let process = self.state.process();
+        self.state.model.annotate_with(process, draft, op);
+        self.refresh();
         Transaction {
             store: self.clone(),
-            process: self.state.process(),
+            process,
         }
-    }
-
-    fn annotate_process(&self, process: ProcessId, value: T) {
-        self.state.model.annotate(process, value);
-        self.refresh();
-    }
-
-    fn annotate_process_with(&self, process: ProcessId, value: T, op: crate::Op) {
-        self.state.model.annotate_with(process, value, op);
-        self.refresh();
     }
 
     fn commit_process(&self, process: ProcessId) -> Option<T> {
@@ -71,16 +76,6 @@ impl<T> Transaction<T>
 where
     T: Clone + Send + Sync + 'static,
 {
-    pub fn annotate(self, value: T) -> Self {
-        self.store.annotate_process(self.process, value);
-        self
-    }
-
-    pub fn annotate_with(self, value: T, op: crate::Op) -> Self {
-        self.store.annotate_process_with(self.process, value, op);
-        self
-    }
-
     pub fn commit(self) -> Option<T> {
         self.store.commit_process(self.process)
     }
