@@ -21,20 +21,25 @@ liminal = "0.1"
 use leptos::prelude::*;
 use liminal::use_store;
 
+#[derive(Clone)]
+struct Model {
+    age: u64,
+}
+
 #[component]
 fn App() -> impl IntoView {
-    let store = use_store(30_u64);
-    let a = store.produce(|draft| *draft = 31);
-    let b = store.produce(|draft| *draft = 32);
+    let store = use_store(Model { age: 30 });
+    let a = store.produce(|draft| draft.age = 31);
+    let b = store.produce(|draft| draft.age = 32);
 
-    assert_eq!(store.committed.get(), 30);
-    assert_eq!(store.draft.get(), 32);
+    assert_eq!(store.committed.get().age, 30);
+    assert_eq!(store.draft.get().age, 32);
 
     b.commit();
-    assert_eq!(store.committed.get(), 32);
-    assert_eq!(store.draft.get(), 31);
+    assert_eq!(store.committed.get().age, 32);
+    assert_eq!(store.draft.get().age, 31);
 
-    view! { <p>{move || store.draft.get()}</p> }
+    view! { <p>{move || store.draft.get().age}</p> }
 }
 ```
 
