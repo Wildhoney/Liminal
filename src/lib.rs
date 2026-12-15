@@ -110,8 +110,8 @@ impl<T> Field<T> {
     }
 }
 
-#[cfg(feature = "leptos")]
 pub mod leptos;
+pub use leptos::{use_store, Store};
 
 #[derive(Debug)]
 pub struct State<T> {

@@ -26,12 +26,30 @@ impl<T> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
-    pub fn field(&self) -> Arc<Field<T>> {
-        self.state.model.clone()
-    }
-
     pub fn process(&self) -> ProcessId {
         self.state.process()
+    }
+
+    pub fn annotate(&self, process: ProcessId, value: T) {
+        self.state.model.annotate(process, value);
+        self.refresh();
+    }
+
+    pub fn annotate_with(&self, process: ProcessId, value: T, op: crate::Op) {
+        self.state.model.annotate_with(process, value, op);
+        self.refresh();
+    }
+
+    pub fn commit(&self, process: ProcessId) -> Option<T> {
+        let result = self.state.model.commit(process);
+        self.refresh();
+        result
+    }
+
+    pub fn rollback(&self, process: ProcessId) -> bool {
+        let result = self.state.model.rollback(process);
+        self.refresh();
+        result
     }
 
     pub fn refresh(&self) {

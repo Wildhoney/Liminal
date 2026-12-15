@@ -35,16 +35,23 @@ assert_eq!(state.model.get(), 32);
 assert_eq!(state.model.draft(), 31);
 ```
 
-## The Leptos example
-
-The cats example uses a `Model` struct and the exported `use_store` hook to make the two views visible. The pending annotation is attached to the actual model value being changed:
+The Leptos store is the primary API. It exposes committed, draft, and pending values as signals while keeping mutations behind the store:
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo check --example cats --features leptos
+cargo check --example cats
 ```
 
-The example renders committed cats and draft cats separately. Clicking **Annotate a cat** marks the new `Pip` item as pending; **Settle annotation** commits that actual item.
+The cats model is a normal Rust struct. Clicking **Annotate a cat** marks the new `Pip` item as pending; **Settle annotation** commits that actual item.
+
+```rust
+let store = liminal::use_store(Model { cats: vec![] });
+let process = store.process();
+
+store.annotate(process, Model { cats: vec![Cat { name: "Pip" }] });
+store.draft.get();     // reactive pending value
+store.commit(process); // committed value changes and signals refresh
+```
 
 ## Resolution order
 
@@ -73,9 +80,11 @@ state.model.rollback(process);     // remove an annotation
 state.model.annotate(process, value);                    // defaults to Update
 state.model.annotate_with(process, value, Op::Replace);  // explicit operation
 
-// The Leptos adapter exports committed, draft, and pending as signals.
+// The store exports committed, draft, and pending as Leptos signals.
 let store = liminal::use_store(Model { cats: vec![] });
-store.draft.get();                 // reactive Leptos signal
+store.committed.get();
+store.draft.get();
+store.pending.get();
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.

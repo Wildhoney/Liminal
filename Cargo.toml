@@ -9,15 +9,10 @@ readme = "README.md"
 
 [dependencies]
 indexmap = "2.7"
-leptos = { version = "0.7", optional = true, features = ["csr"] }
-
-[features]
-default = []
-leptos = ["dep:leptos"]
+leptos = { version = "0.7", features = ["csr"] }
 
 [[example]]
 name = "cats"
-required-features = ["leptos"]
 
 [dev-dependencies]
 pretty_assertions = "1.4"

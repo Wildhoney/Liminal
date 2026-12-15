@@ -18,14 +18,11 @@ fn App() -> impl IntoView {
         cats: vec![Cat { name: "Miso" }, Cat { name: "Juniper" }],
     });
     let process = store.process();
-    let field = store.field();
-    let add_field = field.clone();
-    let settle_field = field.clone();
     let add_store = store.clone();
     let settle_store = store.clone();
 
     let add_cat = move |_| {
-        add_field.annotate_with(
+        add_store.annotate_with(
             process,
             Model {
                 cats: vec![
@@ -36,11 +33,9 @@ fn App() -> impl IntoView {
             },
             Op::Add,
         );
-        add_store.refresh();
     };
     let settle = move |_| {
-        settle_field.commit(process);
-        settle_store.refresh();
+        settle_store.commit(process);
     };
 
     view! {
