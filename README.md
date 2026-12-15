@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="media/liminal-state-layers.png" alt="A playful mascot moving through committed and pending state layers" width="360">
+  <img src="media/liminal-state-layers.png" alt="A hummingbird with overlapping pending wing positions" width="260">
 </p>
 
 # Liminal
 
 > Reactive Rust state with transactional intent.
+
+> One reality. Many intentions.
 
 Liminal keeps ordinary committed data separate from pending annotations. Its `.draft()` view returns the most recently annotated pending value, falling back to the committed value when no pending annotations remain.
 
