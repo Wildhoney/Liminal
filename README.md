@@ -18,21 +18,27 @@ liminal = "0.1"
 ```
 
 ```rust
-use liminal::{Op, State};
+use leptos::prelude::*;
+use liminal::use_store;
 
-let state = State::new(30_u64);
-let a = state.process();
-let b = state.process();
+#[component]
+fn App() -> impl IntoView {
+    let store = use_store(30_u64);
+    let a = store.transaction();
+    let b = store.transaction();
 
-state.model.annotate(a, 31);
-state.model.annotate(b, 32);
+    a.clone().annotate(31);
+    b.clone().annotate(32);
 
-assert_eq!(state.model.get(), 30);
-assert_eq!(state.model.draft(), 32);
+    assert_eq!(store.committed.get(), 30);
+    assert_eq!(store.draft.get(), 32);
 
-state.model.commit(b);
-assert_eq!(state.model.get(), 32);
-assert_eq!(state.model.draft(), 31);
+    b.commit();
+    assert_eq!(store.committed.get(), 32);
+    assert_eq!(store.draft.get(), 31);
+
+    view! { <p>{move || store.draft.get()}</p> }
+}
 ```
 
 The Leptos store is the primary API. It exposes committed, draft, and pending values as signals while keeping mutations behind the store:
@@ -46,11 +52,11 @@ The cats model is a normal Rust struct. Clicking **Annotate a cat** marks the ne
 
 ```rust
 let store = liminal::use_store(Model { cats: vec![] });
-let process = store.process();
+let transaction = store.transaction();
 
-store.annotate(process, Model { cats: vec![Cat { name: "Pip" }] });
-store.draft.get();     // reactive pending value
-store.commit(process); // committed value changes and signals refresh
+transaction.clone().annotate(Model { cats: vec![Cat { name: "Pip" }] });
+store.draft.get();    // reactive pending value
+transaction.commit(); // committed value changes and signals refresh
 ```
 
 ## Resolution order
@@ -68,23 +74,14 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 ## API
 
 ```rust
-state.model.get();                 // committed value
-state.model.draft();               // latest pending or committed
-state.model.draft_for(process);    // process-specific pending value
-state.model.pending();             // any outstanding annotations
-state.model.pending_count();       // number of outstanding annotations
-state.model.is(Op::Update);         // any pending update
-state.model.commit(process);       // resolve an annotation
-state.model.rollback(process);     // remove an annotation
-
-state.model.annotate(process, value);                    // defaults to Update
-state.model.annotate_with(process, value, Op::Replace);  // explicit operation
-
-// The store exports committed, draft, and pending as Leptos signals.
-let store = liminal::use_store(Model { cats: vec![] });
-store.committed.get();
-store.draft.get();
-store.pending.get();
+store.committed.get();                                  // committed signal
+store.draft.get();                                      // latest pending signal
+store.pending.get();                                    // any pending annotation
+let transaction = store.transaction();
+transaction.clone().annotate(value);                    // defaults to Update
+transaction.clone().annotate_with(value, Op::Replace);  // explicit operation
+transaction.clone().commit();                           // resolve an annotation
+transaction.rollback();                                 // remove an annotation
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.

@@ -26,27 +26,30 @@ impl<T> Store<T>
 where
     T: Clone + Send + Sync + 'static,
 {
-    pub fn process(&self) -> ProcessId {
-        self.state.process()
+    pub fn transaction(&self) -> Transaction<T> {
+        Transaction {
+            store: self.clone(),
+            process: self.state.process(),
+        }
     }
 
-    pub fn annotate(&self, process: ProcessId, value: T) {
+    fn annotate_process(&self, process: ProcessId, value: T) {
         self.state.model.annotate(process, value);
         self.refresh();
     }
 
-    pub fn annotate_with(&self, process: ProcessId, value: T, op: crate::Op) {
+    fn annotate_process_with(&self, process: ProcessId, value: T, op: crate::Op) {
         self.state.model.annotate_with(process, value, op);
         self.refresh();
     }
 
-    pub fn commit(&self, process: ProcessId) -> Option<T> {
+    fn commit_process(&self, process: ProcessId) -> Option<T> {
         let result = self.state.model.commit(process);
         self.refresh();
         result
     }
 
-    pub fn rollback(&self, process: ProcessId) -> bool {
+    fn rollback_process(&self, process: ProcessId) -> bool {
         let result = self.state.model.rollback(process);
         self.refresh();
         result
@@ -54,6 +57,36 @@ where
 
     pub fn refresh(&self) {
         self.refresh.run(());
+    }
+}
+
+/// A process-scoped transaction. Its process identity is never handled by the view.
+#[derive(Clone)]
+pub struct Transaction<T> {
+    store: Store<T>,
+    process: ProcessId,
+}
+
+impl<T> Transaction<T>
+where
+    T: Clone + Send + Sync + 'static,
+{
+    pub fn annotate(self, value: T) -> Self {
+        self.store.annotate_process(self.process, value);
+        self
+    }
+
+    pub fn annotate_with(self, value: T, op: crate::Op) -> Self {
+        self.store.annotate_process_with(self.process, value, op);
+        self
+    }
+
+    pub fn commit(self) -> Option<T> {
+        self.store.commit_process(self.process)
+    }
+
+    pub fn rollback(self) -> bool {
+        self.store.rollback_process(self.process)
     }
 }
 

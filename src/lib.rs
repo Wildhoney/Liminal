@@ -111,7 +111,7 @@ impl<T> Field<T> {
 }
 
 pub mod leptos;
-pub use leptos::{use_store, Store};
+pub use leptos::{use_store, Store, Transaction};
 
 #[derive(Debug)]
 pub struct State<T> {

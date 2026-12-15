@@ -17,13 +17,11 @@ fn App() -> impl IntoView {
     let store = use_store(Model {
         cats: vec![Cat { name: "Miso" }, Cat { name: "Juniper" }],
     });
-    let process = store.process();
-    let add_store = store.clone();
-    let settle_store = store.clone();
+    let transaction = store.transaction();
+    let add_transaction = transaction.clone();
 
     let add_cat = move |_| {
-        add_store.annotate_with(
-            process,
+        add_transaction.clone().annotate_with(
             Model {
                 cats: vec![
                     Cat { name: "Miso" },
@@ -35,7 +33,7 @@ fn App() -> impl IntoView {
         );
     };
     let settle = move |_| {
-        settle_store.commit(process);
+        transaction.clone().commit();
     };
 
     view! {
