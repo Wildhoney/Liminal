@@ -1,6 +1,37 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_macro_input, Block, Data, DeriveInput, Expr, Fields};
+use syn::{parse_macro_input, parse_quote, Block, Data, DeriveInput, Expr, Fields, Stmt};
+use syn::visit_mut::VisitMut;
+
+struct ModelAssignmentRewriter;
+
+impl VisitMut for ModelAssignmentRewriter {
+    fn visit_expr_mut(&mut self, expression: &mut Expr) {
+        if let Expr::Assign(assign) = expression {
+            if let Expr::Field(field) = &*assign.left {
+                if let Expr::Path(base) = &*field.base {
+                    if base.path.is_ident("model") {
+                        let member = field.member.clone();
+                        let value = assign.right.clone();
+                        *expression = parse_quote! {
+                            model.#member.update(|value| *value = #value)
+                        };
+                        return;
+                    }
+                }
+            }
+        }
+        syn::visit_mut::visit_expr_mut(self, expression);
+    }
+}
+
+fn rewrite_assignments(statements: &[Stmt]) -> Vec<Stmt> {
+    let mut statements = statements.to_vec();
+    for statement in &mut statements {
+        ModelAssignmentRewriter.visit_stmt_mut(statement);
+    }
+    statements
+}
 
 struct HasAwait(bool);
 
@@ -45,6 +76,7 @@ pub fn action(input: TokenStream) -> TokenStream {
     let mut body = proc_macro2::TokenStream::new();
     for (index, section) in sections.iter().enumerate() {
         if !section.is_empty() {
+            let section = rewrite_assignments(section);
             let produce = if awaits.get(index).is_some() {
                 quote! { store.produce(|model| { #(#section)* }) }
             } else {
