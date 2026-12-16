@@ -118,11 +118,16 @@ where
         let pending = T::has_pending(&draft);
         let draft = T::finish(draft);
         let process = self.state.get().process();
+        let had_pending = self.state.get().model.pending();
         if pending {
             self.state.get().model.annotate_with(process, draft, op);
             self.latest.set(Some(process));
         } else {
-            self.state.get().model.replace(draft);
+            if had_pending {
+                self.state.get().model.replace_and_clear(draft);
+            } else {
+                self.state.get().model.replace(draft);
+            }
         }
         if refresh || !pending {
             self.refresh();
@@ -139,8 +144,12 @@ where
         let mut committed = false;
         for transaction in transactions {
             if transaction.pending {
-                self.state.get().model.commit(transaction.process);
-                committed = true;
+                committed |= self
+                    .state
+                    .get()
+                    .model
+                    .commit(transaction.process)
+                    .is_some();
             }
         }
         self.latest.set(None);
@@ -237,7 +246,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::{action, new, Liminal};
+    use crate::{action, new, Liminal, Op};
     use ::leptos::prelude::Owner;
     use std::future::Future;
     use std::pin::Pin;
@@ -282,15 +291,15 @@ mod tests {
         let view = store.model();
 
         let mut action = store.action(action! {
-            model.count.update(|count| *count += 1);
+            model.count += Op::Update(1);
             model.name.push('!');
-            model.date.update(|date| *date = Some("pending".into()));
+            model.date = Some("pending".into());
 
             std::future::ready(()).await;
 
-            model.count.update(|count| *count += 1);
+            model.count += 1;
             model.name.push('!');
-            model.date.update(|date| *date = Some("settled".into()));
+            model.date = Some("settled".into());
         });
 
         block_on(action(()));

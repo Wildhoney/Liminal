@@ -256,6 +256,11 @@ impl<T> Field<T> {
         *self.committed.write().unwrap() = value;
     }
 
+    pub fn replace_and_clear(&self, value: T) {
+        *self.committed.write().unwrap() = value;
+        self.pending.write().unwrap().clear();
+    }
+
     pub fn rollback(&self, process: ProcessId) -> bool {
         self.pending
             .write()
