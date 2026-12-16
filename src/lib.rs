@@ -18,6 +18,9 @@ macro_rules! read {
     ($model:ident.$field:ident) => {
         move || $model.$field.get()
     };
+    ($expression:expr) => {
+        move || $expression
+    };
 }
 
 #[macro_export]

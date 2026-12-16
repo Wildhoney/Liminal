@@ -24,7 +24,9 @@ fn App() -> impl IntoView {
     let increment = action(routine! {
         model.count += Op::Update(1);
         model.date = Some(now());
+
         sleep(Duration::from_secs(2)).await;
+
         model.count += 1;
         model.date = Some(now());
     });
@@ -32,7 +34,9 @@ fn App() -> impl IntoView {
     let decrement = action(routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
+
         sleep(Duration::from_secs(2)).await;
+
         model.count -= 1;
         model.date = Some(now());
     });
@@ -47,10 +51,8 @@ fn App() -> impl IntoView {
     view! {
         <main>
             <div>
-                <p class="pending">"LIMINAL / TRANSACTIONAL INTENT"</p>
                 <h1>"Liminal"</h1>
                 <small>"One reality. Many intentions."</small>
-                <p class="lede">"Reactive state for overlapping optimistic updates, with one atomic refresh per synchronous action segment."</p>
             </div>
             <section class="card">
                 <p class="value">
@@ -63,7 +65,7 @@ fn App() -> impl IntoView {
                     <Show when=read!(model.date.is_some())>
                         <span>"Last changed: " {read!(model.date.unwrap_or_default())}</span>
                     </Show>
-                    <span>{move || if model.count.pending().get() { "pending" } else { "settled" }}</span>
+                    <span>{read!(if model.count.pending().get() { "pending" } else { "settled" })}</span>
                 </p>
             </section>
             <div class="actions">

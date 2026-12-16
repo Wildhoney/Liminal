@@ -62,7 +62,12 @@ fn App() -> impl IntoView {
     });
 
     view! {
-        <button on:click=decrement disabled=move || model.count.pending().get()>
+        <div>
+            <h1>"Liminal"</h1>
+            <small>"One reality. Many intentions."</small>
+        </div>
+
+        <button on:click=decrement disabled=op::updating!(model.count)>
             "-"
         </button>
 
