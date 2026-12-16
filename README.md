@@ -19,7 +19,7 @@ liminal = "0.1"
 
 ```rust
 use leptos::prelude::*;
-use liminal::{store, Liminal, Op};
+use liminal::{Liminal, Op};
 
 #[derive(Clone, PartialEq, Liminal)]
 struct Model {
@@ -29,21 +29,21 @@ struct Model {
 
 #[component]
 fn App() -> impl IntoView {
-    let store = store(Model { count: 0, name: "Miso".into() });
+    let store = liminal::store(Model { count: 0, name: "Miso".into() });
 
-    let increment = liminal::action!(store, |_| {
+    let increment = store.action(move |_| async move {
         sleep(Duration::from_secs(10)).await;
-        liminal::produce!(store, |model| {
+        store.produce(|model| {
             model.name.push('!');
         });
     });
 
-    let decrement = liminal::action!(store, {
-        liminal::produce!(store, |model| {
+    let decrement = store.action(move |_| async move {
+        store.produce(|model| {
             model.count -= Op::Update(1);
         });
         sleep(Duration::from_secs(10)).await;
-        liminal::produce!(store, |model| {
+        store.produce(|model| {
             model.count -= 1;
         });
     });

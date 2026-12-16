@@ -48,6 +48,15 @@ where
         self.pending_signal.get()
     }
 
+    /// Attach an async callback to this store without requiring a cloned handle.
+    pub fn action<A, F, Fut>(&self, action: F) -> impl FnMut(A) -> Fut
+    where
+        F: FnMut(A) -> Fut,
+    {
+        let mut action = action;
+        move |argument| action(argument)
+    }
+
     pub fn committed_signal(&self) -> RwSignal<T> {
         self.committed_signal
     }
