@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use liminal::{store, Liminal};
+use liminal::Liminal;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Cat {
@@ -13,7 +13,7 @@ struct Model {
 
 #[component]
 fn App() -> impl IntoView {
-    let store = store(Model {
+    let store = liminal::new(Model {
         cats: vec![Cat { name: "Miso" }, Cat { name: "Juniper" }],
     });
     let add_cat = move |_| {

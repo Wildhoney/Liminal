@@ -221,6 +221,7 @@ impl<T> Field<T> {
 }
 
 pub mod leptos;
+pub use leptos::store as new;
 pub use leptos::{store, Store, Transaction};
 pub use liminal_macros::{action, Liminal};
 

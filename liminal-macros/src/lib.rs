@@ -22,7 +22,9 @@ fn has_await(statement: &syn::Stmt) -> bool {
 /// not have to clone or pass the store through the action body.
 #[proc_macro]
 pub fn action(input: TokenStream) -> TokenStream {
-    let block = parse_macro_input!(input as Block);
+    let input: proc_macro2::TokenStream = input.into();
+    let block: Block = syn::parse2(quote!({ #input }))
+        .expect("liminal::action! expects a Rust block of statements");
     let mut sections: Vec<Vec<syn::Stmt>> = vec![Vec::new()];
     let mut awaits = Vec::new();
 

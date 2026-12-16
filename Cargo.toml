@@ -8,7 +8,7 @@ repository = "https://github.com/Wildhoney/Liminal"
 readme = "README.md"
 
 [workspace]
-members = ["liminal-macros"]
+members = ["liminal-macros", "demo"]
 
 [dependencies]
 indexmap = "2.7"

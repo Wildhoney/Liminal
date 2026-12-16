@@ -19,6 +19,8 @@ pub struct Store<T> {
     committed_signal: RwSignal<T>,
     draft_signal: RwSignal<T>,
     pending_signal: RwSignal<bool>,
+    #[cfg(test)]
+    refresh_count: RwSignal<usize>,
 }
 
 impl<T> Copy for Store<T> {}
@@ -46,6 +48,11 @@ where
 
     pub fn pending(&self) -> bool {
         self.pending_signal.get()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn refresh_count(&self) -> usize {
+        self.refresh_count.get()
     }
 
     /// Attach an async callback to this store without requiring a cloned handle.
@@ -123,6 +130,8 @@ where
     }
 
     pub fn refresh(&self) {
+        #[cfg(test)]
+        self.refresh_count.update(|count| *count += 1);
         let field = self.state.get().model.clone();
         self.committed_signal.set(field.get());
         self.draft_signal.set(field.draft());
@@ -163,6 +172,76 @@ where
         committed_signal: RwSignal::new(field.get()),
         draft_signal: RwSignal::new(field.draft()),
         pending_signal: RwSignal::new(field.pending()),
+        #[cfg(test)]
+        refresh_count: RwSignal::new(0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{action, new, Liminal, Op};
+    use ::leptos::prelude::Owner;
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
+
+    #[derive(Clone, PartialEq, Liminal)]
+    struct Model {
+        count: i64,
+        name: String,
+        date: String,
+    }
+
+    fn block_on<F: Future>(mut future: F) -> F::Output {
+        fn no_op(_: *const ()) {}
+        fn clone(_: *const ()) -> RawWaker {
+            RawWaker::new(std::ptr::null(), &VTABLE)
+        }
+        static VTABLE: RawWakerVTable = RawWakerVTable::new(clone, no_op, no_op, no_op);
+
+        let waker = unsafe { Waker::from_raw(RawWaker::new(std::ptr::null(), &VTABLE)) };
+        let mut context = Context::from_waker(&waker);
+        let mut future = unsafe { Pin::new_unchecked(&mut future) };
+
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(value) => return value,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    }
+
+    #[test]
+    fn action_batches_each_await_segment_once() {
+        let owner = Owner::new();
+        owner.set();
+
+        let store = new(Model {
+            count: 0,
+            name: "Miso".into(),
+            date: "never".into(),
+        });
+
+        let mut action = store.action(action! {
+            model.count += Op::Update(1);
+            model.name.push('!');
+            model.date.clear();
+            model.date.push_str("pending");
+
+            std::future::ready(()).await;
+
+            model.count += 1;
+            model.name.push('!');
+            model.date.clear();
+            model.date.push_str("settled");
+        });
+
+        block_on(action(()));
+
+        assert_eq!(store.refresh_count(), 2);
+        assert_eq!(store.draft().count, 2);
+        assert_eq!(store.draft().name, "Miso!!");
+        assert_eq!(store.draft().date, "settled");
     }
 }
 

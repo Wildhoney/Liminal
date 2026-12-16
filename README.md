@@ -2,11 +2,9 @@
   <img src="media/liminal-state-layers.png" alt="A hummingbird with overlapping pending wing positions" width="260">
 </p>
 
-# Liminal
+<h1 align="center">Liminal</h1>
 
-> Reactive Rust state with transactional intent.
-
-> One reality. Many intentions.
+<p align="center"><small>Reactive Rust state with transactional intent.<br>One reality. Many intentions.</small></p>
 
 Liminal keeps ordinary committed data separate from pending annotations. Its `.draft()` view returns the most recently annotated pending value, falling back to the committed value when no pending annotations remain.
 
@@ -25,22 +23,37 @@ use liminal::{Liminal, Op};
 struct Model {
     count: i64,
     name: String,
+    date: String,
 }
 
 #[component]
 fn App() -> impl IntoView {
-    let store = liminal::store(Model { count: 0, name: "Miso".into() });
+    let store = liminal::new(Model {
+        count: 0,
+        name: "Miso".into(),
+        date: "never".into(),
+    });
 
     let increment = store.action(liminal::action! {
+        model.count += Op::Update(1);
         model.name.push('!');
+        model.date.clear();
+        model.date.push_str("increment pending");
         sleep(Duration::from_secs(10)).await;
+        model.count += 1;
         model.name.push('!');
+        model.date.clear();
+        model.date.push_str("incremented");
     });
 
     let decrement = store.action(liminal::action! {
         model.count -= Op::Update(1);
+        model.date.clear();
+        model.date.push_str("decrement pending");
         sleep(Duration::from_secs(10)).await;
         model.count -= 1;
+        model.date.clear();
+        model.date.push_str("decremented");
     });
 
     view! {
@@ -49,6 +62,7 @@ fn App() -> impl IntoView {
         </button>
 
         <p>{move || store.model().count.value}</p>
+        <p>{move || store.model().date.value}</p>
 
         <button on:click=increment disabled=move || store.model().count.pending()>
             "+"
@@ -76,7 +90,7 @@ liminal::produce!(store, |model| model.name.push('!'));
 That block observes every update that settled during the sleep. The macro cannot make an arbitrary captured value fresh, so assigning a pre-read `name` is intentionally not the safe form.
 
 ```rust
-let store = liminal::store(Model { cats: vec![] });
+let store = liminal::new(Model { cats: vec![] });
 store.produce(|model| {
     model.cats.push(Cat { name: "Pip" });
 });
