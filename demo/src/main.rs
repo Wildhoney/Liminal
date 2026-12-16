@@ -1,6 +1,6 @@
 use gloo_timers::future::sleep;
 use leptos::prelude::*;
-use liminal::{routine, store, Liminal, Op};
+use liminal::{store, Liminal, Op};
 use liminal::view;
 use liminal::op;
 use std::time::Duration;
@@ -22,17 +22,17 @@ fn App() -> impl IntoView {
         date: None,
     });
 
-    let increment = action(routine! {
+    let increment = action(view::routine! {
         model.count += Op::Update(1);
         model.date = Some(now());
 
         sleep(Duration::from_secs(2)).await;
 
-        model.count = 1;
+        model.count += 1;
         model.date = Some(now());
     });
 
-    let decrement = action(routine! {
+    let decrement = action(view::routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
 

@@ -87,7 +87,7 @@ pub mod op {
 }
 
 pub mod view {
-    pub use crate::{is, read};
+    pub use crate::{is, read, routine};
 }
 
 pub type ProcessId = u64;
@@ -359,7 +359,7 @@ impl<T> Field<T> {
 
 pub mod leptos;
 pub use leptos::{new, store, ActionBody, ActionFuture, ActionRunner, Store, Transaction};
-pub use liminal_macros::{action, routine, Liminal};
+pub use liminal_macros::{routine, Liminal};
 
 #[derive(Debug)]
 pub struct State<T> {

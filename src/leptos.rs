@@ -59,10 +59,7 @@ where
     }
 
     /// Attach an async callback to this store without requiring a cloned handle.
-    pub fn action<A, F, Fut>(&self, action: F) -> impl FnMut(A) -> Fut
-    where
-        F: FnMut(Store<T>, A) -> Fut,
-    {
+    pub fn action(&self, action: ActionBody<T>) -> impl FnMut(()) -> ActionFuture {
         let mut action = action;
         let store = *self;
         move |argument| action(store, argument)
@@ -273,7 +270,8 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::{action, Liminal, Op};
+    use crate::{Liminal, Op};
+    use crate::view::routine;
     use super::create_store as new;
     use ::leptos::prelude::Owner;
     use std::future::Future;
@@ -318,7 +316,7 @@ mod tests {
         });
         let view = store.model();
 
-        let mut action = store.action(action! {
+        let mut action = store.action(routine! {
             model.count += Op::Update(1);
             model.name.push('!');
             model.date = Some("pending".into());

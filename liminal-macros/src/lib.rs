@@ -51,7 +51,7 @@ fn has_await(statement: &syn::Stmt) -> bool {
 ///
 /// The generated closure receives its store from `Store::action`, so callers do
 /// not have to clone or pass the store through the action body.
-fn expand(input: TokenStream, boxed: bool) -> TokenStream {
+fn expand(input: TokenStream) -> TokenStream {
     let input: proc_macro2::TokenStream = input.into();
     let (_store, body) = if let Ok(parsed) = syn::parse2::<ExprComma>(input.clone()) {
         (Some(parsed.expr), parsed.rest)
@@ -59,7 +59,7 @@ fn expand(input: TokenStream, boxed: bool) -> TokenStream {
         (None, input)
     };
     let block: Block = syn::parse2(quote!({ #body }))
-        .expect("liminal::action! expects a Rust block of statements");
+        .expect("liminal::routine! expects a Rust block of statements");
     let mut sections: Vec<Vec<syn::Stmt>> = vec![Vec::new()];
     let mut awaits = Vec::new();
 
@@ -91,35 +91,20 @@ fn expand(input: TokenStream, boxed: bool) -> TokenStream {
         }
     }
 
-    let expanded = if boxed {
-        quote! {
-            ::liminal::ActionBody::<_>::from(Box::new(move |store, _| Box::pin(async move {
-                let mut transactions = Vec::new();
-                #body
-                store.commit_transactions(transactions);
-            })))
-        }
-    } else {
-        quote! {
-            move |store, _| async move {
-                let mut transactions = Vec::new();
-                #body
-                store.commit_transactions(transactions);
-            }
-        }
+    let expanded = quote! {
+        ::liminal::ActionBody::<_>::from(Box::new(move |store, _| Box::pin(async move {
+            let mut transactions = Vec::new();
+            #body
+            store.commit_transactions(transactions);
+        })))
     };
 
     expanded.into()
 }
 
 #[proc_macro]
-pub fn action(input: TokenStream) -> TokenStream {
-    expand(input, false)
-}
-
-#[proc_macro]
 pub fn routine(input: TokenStream) -> TokenStream {
-    expand(input, true)
+    expand(input)
 }
 
 struct ExprComma {

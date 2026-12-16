@@ -18,7 +18,7 @@ web-sys = { version = "0.3", features = ["console"] }
 
 ```rust
 use leptos::prelude::*;
-use liminal::{routine, store, Liminal, Op};
+use liminal::{store, Liminal, Op};
 use liminal::view;
 use liminal::op;
 
@@ -35,7 +35,7 @@ fn App() -> impl IntoView {
         date: None,
     });
 
-    let increment = action(routine! {
+    let increment = action(view::routine! {
         model.count += Op::Update(1);
         model.date = Some(now());
 
@@ -45,7 +45,7 @@ fn App() -> impl IntoView {
         model.date = Some(now());
     });
 
-    let decrement = action(routine! {
+    let decrement = action(view::routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
 
