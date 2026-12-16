@@ -31,14 +31,14 @@ struct Model {
 fn App() -> impl IntoView {
     let store = liminal::store(Model { count: 0, name: "Miso".into() });
 
-    let increment = store.action(move |_| async move {
+    let increment = store.action(liminal::action! {
         sleep(Duration::from_secs(10)).await;
         store.produce(|model| {
             model.name.push('!');
         });
     });
 
-    let decrement = store.action(move |_| async move {
+    let decrement = store.action(liminal::action! {
         store.produce(|model| {
             model.count -= Op::Update(1);
         });
