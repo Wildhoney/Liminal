@@ -13,6 +13,7 @@ Liminal keeps ordinary committed data separate from pending annotations. Its `.d
 ```toml
 [dependencies]
 liminal = "0.1"
+web-sys = { version = "0.3", features = ["console"] }
 ```
 
 ```rust
@@ -46,11 +47,17 @@ fn App() -> impl IntoView {
     let decrement = action(routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
-        
+
         sleep(Duration::from_secs(10)).await;
-        
+
         model.count -= 1;
         model.date = Some(now());
+    });
+
+    Effect::new(move |_| {
+        if let Some(date) = model.date.get() {
+            web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
+        }
     });
 
     view! {
@@ -75,14 +82,14 @@ fn App() -> impl IntoView {
 }
 ```
 
-The Leptos store is the primary API. It exposes committed, draft, and pending values as signals while keeping mutations behind the store:
+The Leptos store is the primary API. `store(...)` returns a reactive model view and an action factory. `routine!` partitions an async routine at each `await`, so every synchronous segment is applied atomically:
 
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo check --example cats
 ```
 
-The cats model is a normal Rust struct. Clicking **Add Pip** calls `produce_with` and adds the new item as a pending annotation; the button is disabled while that annotation is pending. **Settle annotation** commits it and re-enables the action.
+The cats model is a normal Rust struct. Clicking **Add Pip** calls `produce!` and adds the new item as a pending annotation; the button is disabled while that annotation is pending. **Settle annotation** commits it and re-enables the action. The cats example uses the lower-level compatibility API; new Leptos code should prefer `store(...)` and `routine!`.
 
 `produce!` always creates its draft when it is called. Do not read a value before an `await` and assign that snapshot later; mutate the current draft instead:
 
@@ -99,7 +106,7 @@ store.produce(|model| {
     model.cats.push(Cat { name: "Pip" });
 });
 
-store.draft();        // reactive pending value
+store.draft();        // latest pending snapshot
 store.settle();       // committed value changes and signals refresh
 ```
 
@@ -118,12 +125,12 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 ## API
 
 ```rust
-model;                                          // committed value
-store.draft();                                          // latest pending value
-store.pending();                                        // any pending annotation
-store.produce(|draft| { /* mutate the model */ });
-store.produce_with(Op::Replace, |draft| { /* mutate the model */ });
-store.settle();                                         // resolve the latest annotation
+store.model();                                    // reactive model view
+store.draft();                                     // latest pending snapshot
+store.pending();                                   // any pending annotation
+store.produce(|model| { /* mutate the model */ });
+store.produce_with(Op::Replace, |model| { /* mutate the model */ });
+store.settle();                                    // resolve the latest annotation
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.
