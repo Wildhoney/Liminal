@@ -18,7 +18,7 @@ web-sys = { version = "0.3", features = ["console"] }
 
 ```rust
 use leptos::prelude::*;
-use liminal::{read, routine, store, Liminal, Op};
+use liminal::{routine, store, Liminal, Op};
 use liminal::op;
 
 #[derive(Clone, PartialEq, Liminal)]
@@ -54,7 +54,7 @@ fn App() -> impl IntoView {
         model.date = Some(now());
     });
 
-    let date = read!(model.date);
+    let date = op::read!(model.date);
     Effect::new(move |_| {
         if let Some(date) = date() {
             web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
@@ -72,13 +72,11 @@ fn App() -> impl IntoView {
         </button>
 
         <p>
-            {read!(model.count)}
-            <Show when=op::updating!(model.count)>
-                <span class="spinner">"⟳"</span>
-            </Show>
+            {op::read!(model.count)}
+            {liminal::op::when!(op::updating!(model.count), <span class="spinner">"⟳"</span>)}
         </p>
-        <Show when=read!(model.date.is_some())>
-            <p>"Last changed: " {read!(model.date.unwrap_or_default())}</p>
+        <Show when=op::read!(model.date.is_some())>
+            <p>"Last changed: " {op::read!(model.date.unwrap_or_default())}</p>
         </Show>
 
         <button on:click=increment disabled=op::updating!(model.count)>

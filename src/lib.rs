@@ -31,6 +31,19 @@ macro_rules! pending {
 }
 
 #[macro_export]
+macro_rules! when {
+    ($when:expr, $($children:tt)*) => {
+        move || {
+            if $when() {
+                Some(::leptos::view! { $($children)* })
+            } else {
+                None
+            }
+        }
+    };
+}
+
+#[macro_export]
 macro_rules! updating {
     ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
 }
@@ -61,7 +74,7 @@ macro_rules! sorting {
 }
 
 pub mod op {
-    pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
+    pub use crate::{adding, moving, pending, read, removing, replacing, sorting, updating, when};
 }
 
 pub type ProcessId = u64;
