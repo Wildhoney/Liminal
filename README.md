@@ -81,7 +81,7 @@ fn App() -> impl IntoView {
             <p>"Last changed: " {read!(model.date.unwrap_or_default())}</p>
         </Show>
 
-        <button on:click=increment disabled=move || model.count.pending().get()>
+        <button on:click=increment disabled=op::updating!(model.count)>
             "+"
         </button>
     }

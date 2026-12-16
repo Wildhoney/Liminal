@@ -65,7 +65,7 @@ fn App() -> impl IntoView {
                     <Show when=read!(model.date.is_some())>
                         <span>"Last changed: " {read!(model.date.unwrap_or_default())}</span>
                     </Show>
-                    <span>{read!(if model.count.pending().get() { "pending" } else { "settled" })}</span>
+                    <span>{read!(if op::pending!(model.count)() { "pending" } else { "settled" })}</span>
                 </p>
             </section>
             <div class="actions">
