@@ -17,7 +17,8 @@ liminal = "0.1"
 
 ```rust
 use leptos::prelude::*;
-use liminal::{Liminal, Op};
+use liminal::{read, routine, store, Liminal, Op};
+use liminal::op;
 
 #[derive(Clone, PartialEq, Liminal)]
 struct Model {
@@ -27,22 +28,22 @@ struct Model {
 
 #[component]
 fn App() -> impl IntoView {
-    let store = liminal::new(Model {
+    let (model, mut action) = store(Model {
         count: 0,
         date: None,
     });
 
-    let increment = store.action(liminal::action! {
+    let increment = action(routine! {
         model.count += Op::Update(1);
         model.date = Some(now());
-        
+
         sleep(Duration::from_secs(10)).await;
-        
+
         model.count += 1;
         model.date = Some(now());
     });
 
-    let decrement = store.action(liminal::action! {
+    let decrement = action(routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
         
@@ -53,21 +54,21 @@ fn App() -> impl IntoView {
     });
 
     view! {
-        <button on:click=decrement disabled=move || store.model().count.pending().get()>
+        <button on:click=decrement disabled=move || model.count.pending().get()>
             "-"
         </button>
 
         <p>
-            {move || store.model().count.get()}
-            <Show when=move || store.model().count.pending().get()>
+            {read!(model.count)}
+            <Show when=op::updating!(model.count)>
                 <span class="spinner">"⟳"</span>
             </Show>
         </p>
-        <Show when=move || store.model().date.get().is_some()>
-            <p>"Last changed: " {move || store.model().date.get().unwrap_or_default()}</p>
+        <Show when=read!(model.date.is_some())>
+            <p>"Last changed: " {read!(model.date.unwrap_or_default())}</p>
         </Show>
 
-        <button on:click=increment disabled=move || store.model().count.pending().get()>
+        <button on:click=increment disabled=move || model.count.pending().get()>
             "+"
         </button>
     }
@@ -117,7 +118,7 @@ Notice that `.draft()` returns 31 after B resolves because A is still pending, e
 ## API
 
 ```rust
-store.model();                                          // committed value
+model;                                          // committed value
 store.draft();                                          // latest pending value
 store.pending();                                        // any pending annotation
 store.produce(|draft| { /* mutate the model */ });

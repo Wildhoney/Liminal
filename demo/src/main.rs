@@ -1,6 +1,7 @@
 use gloo_timers::future::sleep;
 use leptos::prelude::*;
-use liminal::{Liminal, Op};
+use liminal::{read, routine, store, Liminal, Op};
+use liminal::op;
 use std::time::Duration;
 
 #[derive(Clone, PartialEq, Liminal)]
@@ -15,12 +16,12 @@ fn now() -> String {
 
 #[component]
 fn App() -> impl IntoView {
-    let store = liminal::new(Model {
+    let (model, mut action) = store(Model {
         count: 0,
         date: None,
     });
 
-    let mut increment = store.action(liminal::action! {
+    let mut increment = action(routine! {
         model.count += Op::Update(1);
         model.date = Some(now());
         sleep(Duration::from_secs(2)).await;
@@ -28,7 +29,7 @@ fn App() -> impl IntoView {
         model.date = Some(now());
     });
 
-    let mut decrement = store.action(liminal::action! {
+    let mut decrement = action(routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
         sleep(Duration::from_secs(2)).await;
@@ -37,7 +38,7 @@ fn App() -> impl IntoView {
     });
 
     Effect::new(move |_| {
-        if let Some(date) = store.model().date.get() {
+        if let Some(date) = model.date.get() {
             web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
         }
     });
@@ -59,16 +60,16 @@ fn App() -> impl IntoView {
             </div>
             <section class="card">
                 <p class="value">
-                    {move || store.model().count.get()}
-                    <Show when=move || store.model().count.pending().get()>
+                    {read!(model.count)}
+                    <Show when=op::updating!(model.count)>
                         <span class="spinner" aria-label="pending"></span>
                     </Show>
                 </p>
                 <p class="meta">
-                    <Show when=move || store.model().date.get().is_some()>
-                        <span>"Last changed: " {move || store.model().date.get().unwrap_or_default()}</span>
+                    <Show when=read!(model.date.is_some())>
+                        <span>"Last changed: " {read!(model.date.unwrap_or_default())}</span>
                     </Show>
-                    <span>{move || if store.model().count.pending().get() { "pending" } else { "settled" }}</span>
+                    <span>{move || if model.count.pending().get() { "pending" } else { "settled" }}</span>
                 </p>
             </section>
             <div class="actions">

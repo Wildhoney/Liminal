@@ -10,6 +10,57 @@ use std::sync::{Arc, RwLock};
 
 extern crate self as liminal;
 
+#[macro_export]
+macro_rules! read {
+    ($model:ident.$field:ident.$($tail:tt)+) => {
+        move || $model.$field.get().$($tail)+
+    };
+    ($model:ident.$field:ident) => {
+        move || $model.$field.get()
+    };
+}
+
+#[macro_export]
+macro_rules! pending {
+    ($model:ident.$field:ident) => {
+        move || $model.$field.pending().get()
+    };
+}
+
+#[macro_export]
+macro_rules! updating {
+    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+}
+
+#[macro_export]
+macro_rules! adding {
+    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+}
+
+#[macro_export]
+macro_rules! removing {
+    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+}
+
+#[macro_export]
+macro_rules! replacing {
+    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+}
+
+#[macro_export]
+macro_rules! moving {
+    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+}
+
+#[macro_export]
+macro_rules! sorting {
+    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+}
+
+pub mod op {
+    pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
+}
+
 pub type ProcessId = u64;
 
 #[macro_export]
@@ -125,12 +176,19 @@ where
     }
 }
 
-#[derive(Clone)]
 pub struct Tracked<T> {
     value: ::leptos::prelude::ReadSignal<T>,
     pending: ::leptos::prelude::ReadSignal<bool>,
     set_value: ::leptos::prelude::WriteSignal<T>,
     set_pending: ::leptos::prelude::WriteSignal<bool>,
+}
+
+impl<T> Copy for Tracked<T> {}
+
+impl<T> Clone for Tracked<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
 }
 
 impl<T: Clone + Send + Sync + 'static> Tracked<T> {
@@ -271,9 +329,8 @@ impl<T> Field<T> {
 }
 
 pub mod leptos;
-pub use leptos::store as new;
-pub use leptos::{store, Store, Transaction};
-pub use liminal_macros::{action, Liminal};
+pub use leptos::{new, store, ActionBody, ActionFuture, ActionRunner, Store, Transaction};
+pub use liminal_macros::{action, routine, Liminal};
 
 #[derive(Debug)]
 pub struct State<T> {

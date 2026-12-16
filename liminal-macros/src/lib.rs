@@ -51,10 +51,9 @@ fn has_await(statement: &syn::Stmt) -> bool {
 ///
 /// The generated closure receives its store from `Store::action`, so callers do
 /// not have to clone or pass the store through the action body.
-#[proc_macro]
-pub fn action(input: TokenStream) -> TokenStream {
+fn expand(input: TokenStream, boxed: bool) -> TokenStream {
     let input: proc_macro2::TokenStream = input.into();
-    let (store, body) = if let Ok(parsed) = syn::parse2::<ExprComma>(input.clone()) {
+    let (_store, body) = if let Ok(parsed) = syn::parse2::<ExprComma>(input.clone()) {
         (Some(parsed.expr), parsed.rest)
     } else {
         (None, input)
@@ -92,13 +91,13 @@ pub fn action(input: TokenStream) -> TokenStream {
         }
     }
 
-    let expanded = if let Some(store) = store {
+    let expanded = if boxed {
         quote! {
-            #store.action(move |store, _| async move {
+            ::liminal::ActionBody::<_>::from(Box::new(move |store, _| Box::pin(async move {
                 let mut transactions = Vec::new();
                 #body
                 store.commit_transactions(transactions);
-            })
+            })))
         }
     } else {
         quote! {
@@ -111,6 +110,16 @@ pub fn action(input: TokenStream) -> TokenStream {
     };
 
     expanded.into()
+}
+
+#[proc_macro]
+pub fn action(input: TokenStream) -> TokenStream {
+    expand(input, false)
+}
+
+#[proc_macro]
+pub fn routine(input: TokenStream) -> TokenStream {
+    expand(input, true)
 }
 
 struct ExprComma {
@@ -151,7 +160,7 @@ pub fn derive_liminal(input: TokenStream) -> TokenStream {
     let types: Vec<_> = fields.iter().map(|field| &field.ty).collect();
 
     let expanded = quote! {
-        #[derive(Clone)]
+        #[derive(Clone, Copy)]
         pub struct #view_name {
             #(pub #names: ::liminal::Tracked<#types>,)*
         }

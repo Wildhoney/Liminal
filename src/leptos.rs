@@ -3,6 +3,11 @@
 use crate::{Field, LiminalModel, ProcessId, State};
 use ::leptos::prelude::*;
 use std::sync::Arc;
+use std::{future::Future, pin::Pin};
+
+pub type ActionFuture = Pin<Box<dyn Future<Output = ()> + 'static>>;
+pub type ActionBody<T> = Box<dyn FnMut(Store<T>, ()) -> ActionFuture>;
+pub type ActionRunner = Box<dyn FnMut(()) -> ActionFuture>;
 
 #[derive(Clone)]
 pub struct FieldSignals<T> {
@@ -224,7 +229,7 @@ where
 }
 
 /// Create a signal-backed store inside a Leptos component or hook.
-pub fn store<T>(initial: T) -> Store<T>
+fn create_store<T>(initial: T) -> Store<T>
 where
     T: LiminalModel,
 {
@@ -244,9 +249,30 @@ where
     }
 }
 
+pub fn store<T>(initial: T) -> (T::View, impl FnMut(ActionBody<T>) -> ActionRunner)
+where
+    T: LiminalModel,
+{
+    let store = create_store(initial);
+    let model = store.model();
+    let action = move |mut body: ActionBody<T>| {
+        let store = store;
+        Box::new(move |argument| body(store, argument)) as ActionRunner
+    };
+    (model, action)
+}
+
+pub fn new<T>(initial: T) -> Store<T>
+where
+    T: LiminalModel,
+{
+    create_store(initial)
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::{action, new, Liminal, Op};
+    use crate::{action, Liminal, Op};
+    use super::create_store as new;
     use ::leptos::prelude::Owner;
     use std::future::Future;
     use std::pin::Pin;
