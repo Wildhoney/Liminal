@@ -1,6 +1,7 @@
 use gloo_timers::future::sleep;
 use leptos::prelude::*;
 use liminal::{routine, store, Liminal, Op};
+use liminal::view;
 use liminal::op;
 use std::time::Duration;
 
@@ -41,7 +42,7 @@ fn App() -> impl IntoView {
         model.date = Some(now());
     });
 
-    let date = op::read!(model.date);
+    let date = view::read!(model.date);
     Effect::new(move |_| {
         if let Some(date) = date() {
             web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
@@ -53,18 +54,22 @@ fn App() -> impl IntoView {
             <div>
                 <h1>"Liminal"</h1>
             </div>
+
             <section class="card">
                 <p class="value">
-                    {op::read!(model.count)}
-                    {op::when!(op::updating!(model.count), <span class="spinner" aria-label="pending"></span>)}
+                    {view::read!(model.count)}
+                    {view::when!(op::updating!(model.count), <span class="spinner" aria-label="pending"></span>)}
                 </p>
+
                 <p class="meta">
-                    <Show when=op::read!(model.date.is_some())>
-                        <span>"Last changed: " {op::read!(model.date.unwrap_or_default())}</span>
+                    <Show when=view::read!(model.date.is_some())>
+                        <span>"Last changed: " {view::read!(model.date.unwrap_or_default())}</span>
                     </Show>
-                    <span>{op::read!(if op::pending!(model.count)() { "pending" } else { "settled" })}</span>
+
+                    <span>{view::read!(if op::pending!(model.count) { "pending" } else { "settled" })}</span>
                 </p>
             </section>
+
             <div class="actions">
                 <button on:click=decrement>"Decrease"</button>
                 <button on:click=increment>"Increase"</button>
