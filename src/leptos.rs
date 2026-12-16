@@ -7,7 +7,7 @@ use std::{future::Future, pin::Pin};
 
 pub type ActionFuture = Pin<Box<dyn Future<Output = ()> + 'static>>;
 pub type ActionBody<T> = Box<dyn FnMut(Store<T>, ()) -> ActionFuture>;
-pub type ActionRunner = Box<dyn FnMut(()) -> ActionFuture>;
+pub type ActionRunner = Box<dyn FnMut(::leptos::ev::MouseEvent)>;
 
 #[derive(Clone)]
 pub struct FieldSignals<T> {
@@ -257,7 +257,9 @@ where
     let model = store.model();
     let action = move |mut body: ActionBody<T>| {
         let store = store;
-        Box::new(move |argument| body(store, argument)) as ActionRunner
+        Box::new(move |_| {
+            ::leptos::task::spawn_local(body(store, ()));
+        }) as ActionRunner
     };
     (model, action)
 }

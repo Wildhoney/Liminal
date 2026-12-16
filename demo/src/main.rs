@@ -21,7 +21,7 @@ fn App() -> impl IntoView {
         date: None,
     });
 
-    let mut increment = action(routine! {
+    let increment = action(routine! {
         model.count += Op::Update(1);
         model.date = Some(now());
         sleep(Duration::from_secs(2)).await;
@@ -29,7 +29,7 @@ fn App() -> impl IntoView {
         model.date = Some(now());
     });
 
-    let mut decrement = action(routine! {
+    let decrement = action(routine! {
         model.count -= Op::Update(1);
         model.date = Some(now());
         sleep(Duration::from_secs(2)).await;
@@ -43,13 +43,6 @@ fn App() -> impl IntoView {
             web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
         }
     });
-
-    let run_increment = move |_| {
-        leptos::task::spawn_local(increment(()));
-    };
-    let run_decrement = move |_| {
-        leptos::task::spawn_local(decrement(()));
-    };
 
     view! {
         <main>
@@ -74,8 +67,8 @@ fn App() -> impl IntoView {
                 </p>
             </section>
             <div class="actions">
-                <button on:click=run_decrement>"Decrease"</button>
-                <button on:click=run_increment>"Increase"</button>
+                <button on:click=decrement>"Decrease"</button>
+                <button on:click=increment>"Increase"</button>
             </div>
         </main>
     }
