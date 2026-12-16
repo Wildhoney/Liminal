@@ -24,7 +24,7 @@ fn App() -> impl IntoView {
         model.count += Op::Update(1);
         model.date = Some(now());
         sleep(Duration::from_secs(2)).await;
-        model.count.update(|count| *count += 1);
+        model.count += 1;
         model.date = Some(now());
     });
 
@@ -32,7 +32,7 @@ fn App() -> impl IntoView {
         model.count -= Op::Update(1);
         model.date = Some(now());
         sleep(Duration::from_secs(2)).await;
-        model.count.update(|count| *count -= 1);
+        model.count -= 1;
         model.date = Some(now());
     });
 
