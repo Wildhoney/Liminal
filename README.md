@@ -36,7 +36,7 @@ fn App() -> impl IntoView {
         model.count.update(|count| *count += 1);
         model.date.set(Some(now()));
         sleep(Duration::from_secs(10)).await;
-        model.count += 1;
+        model.count.update(|count| *count += 1);
         model.date.set(Some(now()));
     });
 
@@ -44,7 +44,7 @@ fn App() -> impl IntoView {
         model.count.update(|count| *count -= 1);
         model.date.set(Some(now()));
         sleep(Duration::from_secs(10)).await;
-        model.count -= 1;
+        model.count.update(|count| *count -= 1);
         model.date.set(Some(now()));
     });
 
