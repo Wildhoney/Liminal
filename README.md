@@ -31,30 +31,31 @@ struct Model {
 fn App() -> impl IntoView {
     let store = store(Model { count: 0, name: "Miso".into() });
 
-    let increment_store = store.clone();
-    let increment = liminal::callback! |_| {
-        increment_store.produce(|draft| draft.count += Op::Update(1));
+    let increment = liminal::action!(store, |_| {
         sleep(Duration::from_secs(10)).await;
-        increment_store.produce(|draft| draft.count += 1);
-    };
+        liminal::produce!(store, |model| {
+            model.name.push('!');
+        });
+    });
 
-    let decrement_store = store.clone();
-    let decrement = liminal::callback! {
-        decrement_store.produce(|draft| draft.count -= Op::Update(1));
+    let decrement = liminal::action!(store, {
+        liminal::produce!(store, |model| {
+            model.count -= Op::Update(1);
+        });
         sleep(Duration::from_secs(10)).await;
-        decrement_store.produce(|draft| draft.count -= 1);
-    };
-    let increment_button_store = store.clone();
-    let decrement_button_store = store.clone();
+        liminal::produce!(store, |model| {
+            model.count -= 1;
+        });
+    });
 
     view! {
-        <button on:click=decrement disabled=move || decrement_button_store.model().count.pending()>
+        <button on:click=decrement disabled=move || store.model().count.pending()>
             "-"
         </button>
 
-        <p>{store.model().count.value}</p>
+        <p>{move || store.model().count.value}</p>
 
-        <button on:click=increment disabled=move || increment_button_store.model().count.pending()>
+        <button on:click=increment disabled=move || store.model().count.pending()>
             "+"
         </button>
     }
@@ -70,10 +71,19 @@ cargo check --example cats
 
 The cats model is a normal Rust struct. Clicking **Add Pip** calls `produce_with` and adds the new item as a pending annotation; the button is disabled while that annotation is pending. **Settle annotation** commits it and re-enables the action.
 
+`produce!` always creates its draft when it is called. Do not read a value before an `await` and assign that snapshot later; mutate the current draft instead:
+
+```rust
+sleep(Duration::from_secs(10)).await;
+liminal::produce!(store, |model| model.name.push('!'));
+```
+
+That block observes every update that settled during the sleep. The macro cannot make an arbitrary captured value fresh, so assigning a pre-read `name` is intentionally not the safe form.
+
 ```rust
 let store = liminal::store(Model { cats: vec![] });
-store.produce(|draft| {
-    draft.cats.push(Cat { name: "Pip" });
+store.produce(|model| {
+    model.cats.push(Cat { name: "Pip" });
 });
 
 store.draft();        // reactive pending value

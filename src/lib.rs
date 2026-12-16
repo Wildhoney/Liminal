@@ -11,14 +11,29 @@ extern crate self as liminal;
 
 pub type ProcessId = u64;
 
-/// Build an async Leptos event callback without manually spelling out the closure boilerplate.
+/// Build an async Leptos action callback without manually spelling out closure boilerplate.
 #[macro_export]
-macro_rules! callback {
+macro_rules! action {
+    ($store:expr, |$argument:pat_param| $body:block) => {{
+        let store = $store;
+        move |$argument| async move $body
+    }};
+    ($store:expr, $body:block) => {{
+        let store = $store;
+        move |_| async move $body
+    }};
     (|$argument:pat_param| $body:block) => {{
         move |$argument| async move $body
     }};
     ($body:block) => {{
         move |_| async move $body
+    }};
+}
+
+#[macro_export]
+macro_rules! produce {
+    ($store:expr, |$draft:ident| $body:block) => {{
+        $store.produce(|$draft| $body)
     }};
 }
 
