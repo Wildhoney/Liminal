@@ -27,8 +27,10 @@ main > div:first-child small { color: #d5d0c3; font-size: 1rem; }
 .lede { color: #aaa69b; font-size: 1.1rem; max-width: 34rem; }
 .card { background: #242421; border: 1px solid #3b3a35; border-radius: 1rem; padding: 1.5rem; }
 .value { font-size: 4rem; font-variant-numeric: tabular-nums; letter-spacing: -0.08em; }
+.spinner { animation: spin .8s linear infinite; border: .16rem solid #5f5d56; border-top-color: #e6a35d; border-radius: 50%; display: inline-block; height: .8rem; margin-left: .6rem; vertical-align: .45rem; width: .8rem; }
 .meta { color: #aaa69b; display: flex; gap: 1rem; flex-wrap: wrap; }
 .pending { color: #e6a35d; }
 .actions { display: flex; gap: .75rem; flex-wrap: wrap; }
 button { background: #f3efe5; border: 0; border-radius: 999px; color: #181817; cursor: pointer; font: inherit; padding: .75rem 1.1rem; }
 button:disabled { cursor: wait; opacity: .45; }
+@keyframes spin { to { transform: rotate(360deg); } }

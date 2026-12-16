@@ -112,6 +112,10 @@ pub fn derive_liminal(input: TokenStream) -> TokenStream {
                     #(#names: ::liminal::Tracked::new(draft.#names.clone(), committed.#names != draft.#names),)*
                 }
             }
+
+            fn update_view(view: &Self::View, committed: &Self, draft: &Self) {
+                #(view.#names.update(draft.#names.clone(), committed.#names != draft.#names);)*
+            }
         }
     };
 

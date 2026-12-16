@@ -13,19 +13,20 @@ pub struct FieldSignals<T> {
 }
 
 /// A Leptos-owned Liminal store with exported reactive views.
-pub struct Store<T> {
+pub struct Store<T: LiminalModel> {
     state: RwSignal<Arc<State<T>>>,
     latest: RwSignal<Option<ProcessId>>,
     committed_signal: RwSignal<T>,
     draft_signal: RwSignal<T>,
     pending_signal: RwSignal<bool>,
+    view_signal: RwSignal<T::View>,
     #[cfg(test)]
     refresh_count: RwSignal<usize>,
 }
 
-impl<T> Copy for Store<T> {}
+impl<T: LiminalModel> Copy for Store<T> {}
 
-impl<T> Clone for Store<T> {
+impl<T: LiminalModel> Clone for Store<T> {
     fn clone(&self) -> Self {
         *self
     }
@@ -33,13 +34,10 @@ impl<T> Clone for Store<T> {
 
 impl<T> Store<T>
 where
-    T: Clone + Send + Sync + 'static,
+    T: LiminalModel,
 {
-    pub fn model(&self) -> T::View
-    where
-        T: LiminalModel,
-    {
-        T::view(&self.committed_signal.get(), &self.draft())
+    pub fn model(&self) -> T::View {
+        self.view_signal.get()
     }
 
     pub fn draft(&self) -> T {
@@ -133,22 +131,26 @@ where
         #[cfg(test)]
         self.refresh_count.update(|count| *count += 1);
         let field = self.state.get().model.clone();
+        let committed = field.get();
+        let draft = field.draft();
         self.committed_signal.set(field.get());
-        self.draft_signal.set(field.draft());
+        self.draft_signal.set(draft.clone());
         self.pending_signal.set(field.pending());
+        let view = self.view_signal.get();
+        T::update_view(&view, &committed, &draft);
     }
 }
 
 /// A process-scoped transaction. Its process identity is never handled by the view.
 #[derive(Clone, Copy)]
-pub struct Transaction<T> {
+pub struct Transaction<T: LiminalModel> {
     store: Store<T>,
     process: ProcessId,
 }
 
 impl<T> Transaction<T>
 where
-    T: Clone + Send + Sync + 'static,
+    T: LiminalModel,
 {
     pub fn commit(self) -> Option<T> {
         self.store.commit_process(self.process)
@@ -166,12 +168,15 @@ where
 {
     let state = Arc::new(State::new(initial));
     let field = state.model.clone();
+    let committed = field.get();
+    let draft = field.draft();
     Store {
         state: RwSignal::new(state),
         latest: RwSignal::new(None),
-        committed_signal: RwSignal::new(field.get()),
-        draft_signal: RwSignal::new(field.draft()),
+        committed_signal: RwSignal::new(committed.clone()),
+        draft_signal: RwSignal::new(draft.clone()),
         pending_signal: RwSignal::new(field.pending()),
+        view_signal: RwSignal::new(T::view(&committed, &draft)),
         #[cfg(test)]
         refresh_count: RwSignal::new(0),
     }
@@ -180,7 +185,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::{action, new, Liminal, Op};
-    use ::leptos::prelude::Owner;
+    use ::leptos::prelude::{Get, Owner};
     use std::future::Future;
     use std::pin::Pin;
     use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
@@ -221,6 +226,7 @@ mod tests {
             name: "Miso".into(),
             date: "never".into(),
         });
+        let view = store.model();
 
         let mut action = store.action(action! {
             model.count += Op::Update(1);
@@ -242,6 +248,7 @@ mod tests {
         assert_eq!(store.draft().count, 2);
         assert_eq!(store.draft().name, "Miso!!");
         assert_eq!(store.draft().date, "settled");
+        assert_eq!(view.count.value.get(), 2);
     }
 }
 

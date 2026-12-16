@@ -3,6 +3,7 @@
 //! A field's [`Field::draft`] is the most recently annotated pending value,
 //! falling back to the committed value when no annotations remain.
 
+use ::leptos::prelude::Set;
 use indexmap::IndexMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -95,25 +96,31 @@ where
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone)]
 pub struct Tracked<T> {
-    pub value: T,
-    pending: bool,
+    pub value: ::leptos::prelude::ReadSignal<T>,
+    pending: ::leptos::prelude::ReadSignal<bool>,
+    set_value: ::leptos::prelude::WriteSignal<T>,
+    set_pending: ::leptos::prelude::WriteSignal<bool>,
 }
 
-impl<T> Tracked<T> {
+impl<T: Send + Sync + 'static> Tracked<T> {
     pub fn new(value: T, pending: bool) -> Self {
-        Self { value, pending }
+        let (value, set_value) = ::leptos::prelude::signal(value);
+        let (pending, set_pending) = ::leptos::prelude::signal(pending);
+        Self {
+            value,
+            pending,
+            set_value,
+            set_pending,
+        }
     }
-    pub fn pending(&self) -> bool {
+    pub fn pending(&self) -> ::leptos::prelude::ReadSignal<bool> {
         self.pending
     }
-}
-
-impl<T> std::ops::Deref for Tracked<T> {
-    type Target = T;
-    fn deref(&self) -> &Self::Target {
-        &self.value
+    pub fn update(&self, value: T, pending: bool) {
+        self.set_value.set(value);
+        self.set_pending.set(pending);
     }
 }
 
@@ -123,6 +130,7 @@ pub trait LiminalModel: Clone + Send + Sync + 'static {
     fn draft(&self) -> Self::Draft;
     fn finish(draft: Self::Draft) -> Self;
     fn view(committed: &Self, draft: &Self) -> Self::View;
+    fn update_view(view: &Self::View, committed: &Self, draft: &Self);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

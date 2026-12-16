@@ -30,15 +30,15 @@ fn App() -> impl IntoView {
             <h1>"Liminal cats"</h1>
             <p>"Committed state stays stable while a pending annotation is visible through draft()."</p>
             <section>
-                <p>"Committed cats: " {move || store.model().cats.len()}</p>
+                <p>"Committed cats: " {move || store.model().cats.value.get().len()}</p>
                 <p>"Draft cats: " {move || store.draft().cats.len()}</p>
-                <Show when=move || store.model().cats.pending()>
+                <Show when=move || store.model().cats.pending().get()>
                     <p class="pending-cat">"Pip · pending"</p>
                 </Show>
-                <button on:click=add_cat disabled=move || store.model().cats.pending()>
+                <button on:click=add_cat disabled=store.model().cats.pending()>
                     "Add Pip"
                 </button>
-                <button on:click=settle disabled=move || !store.model().cats.pending()>
+                <button on:click=settle disabled=move || !store.model().cats.pending().get()>
                     "Settle annotation"
                 </button>
             </section>

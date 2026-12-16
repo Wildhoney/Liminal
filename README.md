@@ -22,7 +22,6 @@ use liminal::{Liminal, Op};
 #[derive(Clone, PartialEq, Liminal)]
 struct Model {
     count: i64,
-    name: String,
     date: String,
 }
 
@@ -30,41 +29,43 @@ struct Model {
 fn App() -> impl IntoView {
     let store = liminal::new(Model {
         count: 0,
-        name: "Miso".into(),
         date: "never".into(),
     });
 
     let increment = store.action(liminal::action! {
         model.count += Op::Update(1);
-        model.name.push('!');
         model.date.clear();
-        model.date.push_str("increment pending");
+        model.date.push_str(&now());
         sleep(Duration::from_secs(10)).await;
         model.count += 1;
-        model.name.push('!');
         model.date.clear();
-        model.date.push_str("incremented");
+        model.date.push_str(&now());
     });
 
     let decrement = store.action(liminal::action! {
         model.count -= Op::Update(1);
         model.date.clear();
-        model.date.push_str("decrement pending");
+        model.date.push_str(&now());
         sleep(Duration::from_secs(10)).await;
         model.count -= 1;
         model.date.clear();
-        model.date.push_str("decremented");
+        model.date.push_str(&now());
     });
 
     view! {
-        <button on:click=decrement disabled=move || store.model().count.pending()>
+        <button on:click=decrement>
             "-"
         </button>
 
-        <p>{move || store.model().count.value}</p>
-        <p>{move || store.model().date.value}</p>
+        <p>
+            {store.model().count.value}
+            <Show when=move || store.model().count.pending().get()>
+                <span class="spinner">"⟳"</span>
+            </Show>
+        </p>
+        <p>{store.model().date.value}</p>
 
-        <button on:click=increment disabled=move || store.model().count.pending()>
+        <button on:click=increment>
             "+"
         </button>
     }
