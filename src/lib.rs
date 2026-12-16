@@ -127,25 +127,20 @@ where
 
 #[derive(Clone)]
 pub struct Tracked<T> {
-    committed: ::leptos::prelude::ReadSignal<T>,
-    draft: ::leptos::prelude::ReadSignal<T>,
+    value: ::leptos::prelude::ReadSignal<T>,
     pending: ::leptos::prelude::ReadSignal<bool>,
-    set_committed: ::leptos::prelude::WriteSignal<T>,
-    set_draft: ::leptos::prelude::WriteSignal<T>,
+    set_value: ::leptos::prelude::WriteSignal<T>,
     set_pending: ::leptos::prelude::WriteSignal<bool>,
 }
 
 impl<T: Clone + Send + Sync + 'static> Tracked<T> {
-    pub fn new(committed: T, draft: T, pending: bool) -> Self {
-        let (committed_signal, set_committed) = ::leptos::prelude::signal(committed);
-        let (draft_signal, set_draft) = ::leptos::prelude::signal(draft);
+    pub fn new(value: T, pending: bool) -> Self {
+        let (value, set_value) = ::leptos::prelude::signal(value);
         let (pending, set_pending) = ::leptos::prelude::signal(pending);
         Self {
-            committed: committed_signal,
-            draft: draft_signal,
+            value,
             pending,
-            set_committed,
-            set_draft,
+            set_value,
             set_pending,
         }
     }
@@ -153,14 +148,10 @@ impl<T: Clone + Send + Sync + 'static> Tracked<T> {
         self.pending
     }
     pub fn get(&self) -> T {
-        self.committed.get()
+        self.value.get()
     }
-    pub fn draft(&self) -> ::leptos::prelude::ReadSignal<T> {
-        self.draft
-    }
-    pub fn update(&self, committed: T, draft: T, pending: bool) {
-        self.set_committed.set(committed);
-        self.set_draft.set(draft);
+    pub fn update(&self, value: T, pending: bool) {
+        self.set_value.set(value);
         self.set_pending.set(pending);
     }
 }

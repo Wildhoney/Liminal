@@ -54,7 +54,7 @@ fn App() -> impl IntoView {
         </button>
 
         <p>
-            {move || store.model().count.draft().get()}
+            {move || store.model().count.get()}
             <Show when=move || store.model().count.pending().get()>
                 <span class="spinner">"⟳"</span>
             </Show>

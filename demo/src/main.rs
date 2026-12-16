@@ -59,7 +59,7 @@ fn App() -> impl IntoView {
             </div>
             <section class="card">
                 <p class="value">
-                    {move || store.model().count.draft().get()}
+                    {move || store.model().count.get()}
                     <Show when=move || store.model().count.pending().get()>
                         <span class="spinner" aria-label="pending"></span>
                     </Show>
