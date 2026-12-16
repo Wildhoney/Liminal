@@ -17,7 +17,7 @@ liminal = "0.1"
 
 ```rust
 use leptos::prelude::*;
-use liminal::Liminal;
+use liminal::{Liminal, Op};
 
 #[derive(Clone, PartialEq, Liminal)]
 struct Model {
@@ -33,19 +33,19 @@ fn App() -> impl IntoView {
     });
 
     let increment = store.action(liminal::action! {
-        model.count.update(|count| *count += 1);
-        model.date.set(Some(now()));
+        model.count += Op::Update(1);
+        model.date.update(|date| *date = Some(now()));
         sleep(Duration::from_secs(10)).await;
         model.count.update(|count| *count += 1);
-        model.date.set(Some(now()));
+        model.date.update(|date| *date = Some(now()));
     });
 
     let decrement = store.action(liminal::action! {
-        model.count.update(|count| *count -= 1);
-        model.date.set(Some(now()));
+        model.count -= Op::Update(1);
+        model.date.update(|date| *date = Some(now()));
         sleep(Duration::from_secs(10)).await;
         model.count.update(|count| *count -= 1);
-        model.date.set(Some(now()));
+        model.date.update(|date| *date = Some(now()));
     });
 
     view! {
@@ -54,7 +54,7 @@ fn App() -> impl IntoView {
         </button>
 
         <p>
-            {move || store.model().count.get()}
+            {move || store.model().count.draft().get()}
             <Show when=move || store.model().count.pending().get()>
                 <span class="spinner">"⟳"</span>
             </Show>

@@ -45,10 +45,14 @@ pub fn action(input: TokenStream) -> TokenStream {
     let mut body = proc_macro2::TokenStream::new();
     for (index, section) in sections.iter().enumerate() {
         if !section.is_empty() {
+            let produce = if awaits.get(index).is_some() {
+                quote! { store.produce(|model| { #(#section)* }) }
+            } else {
+                quote! { store.produce_without_refresh(|model| { #(#section)* }) }
+            };
             body.extend(quote! {
-                store.produce(|model| {
-                    #(#section)*
-                });
+                let transaction = #produce;
+                transactions.push(transaction);
             });
         }
         if let Some(await_statement) = awaits.get(index) {
@@ -59,13 +63,17 @@ pub fn action(input: TokenStream) -> TokenStream {
     let expanded = if let Some(store) = store {
         quote! {
             #store.action(move |store, _| async move {
+                let mut transactions = Vec::new();
                 #body
+                store.commit_transactions(transactions);
             })
         }
     } else {
         quote! {
             move |store, _| async move {
+                let mut transactions = Vec::new();
                 #body
+                store.commit_transactions(transactions);
             }
         }
     };
@@ -137,14 +145,18 @@ pub fn derive_liminal(input: TokenStream) -> TokenStream {
                 }
             }
 
+            fn has_pending(draft: &Self::Draft) -> bool {
+                false #(|| draft.#names.is_pending())*
+            }
+
             fn view(committed: &Self, draft: &Self) -> Self::View {
                 #view_name {
-                    #(#names: ::liminal::Tracked::new(draft.#names.clone(), committed.#names != draft.#names),)*
+                    #(#names: ::liminal::Tracked::new(committed.#names.clone(), draft.#names.clone(), committed.#names != draft.#names),)*
                 }
             }
 
             fn update_view(view: &Self::View, committed: &Self, draft: &Self) {
-                #(view.#names.update(draft.#names.clone(), committed.#names != draft.#names);)*
+                #(view.#names.update(committed.#names.clone(), draft.#names.clone(), committed.#names != draft.#names);)*
             }
         }
     };

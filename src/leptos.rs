@@ -80,7 +80,7 @@ where
         T: LiminalModel,
         F: FnOnce(&mut T::Draft),
     {
-        self.produce_with(crate::Op::Update(()), mutate)
+        self.produce_with_refresh(crate::Op::Update(()), mutate, true)
     }
 
     pub fn produce_with<F>(&self, op: crate::Op<()>, mutate: F) -> Transaction<T>
@@ -88,16 +88,64 @@ where
         T: LiminalModel,
         F: FnOnce(&mut T::Draft),
     {
+        self.produce_with_refresh(op, mutate, true)
+    }
+
+    /// Records a transaction without notifying signal subscribers yet.
+    ///
+    /// This is used by `action!` for the final synchronous segment so its
+    /// optimistic writes and settlement are observed as one reactive update.
+    pub fn produce_without_refresh<F>(&self, mutate: F) -> Transaction<T>
+    where
+        T: LiminalModel,
+        F: FnOnce(&mut T::Draft),
+    {
+        self.produce_with_refresh(crate::Op::Update(()), mutate, false)
+    }
+
+    fn produce_with_refresh<F>(
+        &self,
+        op: crate::Op<()>,
+        mutate: F,
+        refresh: bool,
+    ) -> Transaction<T>
+    where
+        T: LiminalModel,
+        F: FnOnce(&mut T::Draft),
+    {
         let mut draft = self.draft().draft();
         mutate(&mut draft);
+        let pending = T::has_pending(&draft);
         let draft = T::finish(draft);
         let process = self.state.get().process();
-        self.state.get().model.annotate_with(process, draft, op);
-        self.latest.set(Some(process));
-        self.refresh();
+        if pending {
+            self.state.get().model.annotate_with(process, draft, op);
+            self.latest.set(Some(process));
+        } else {
+            self.state.get().model.replace(draft);
+        }
+        if refresh || !pending {
+            self.refresh();
+        }
         Transaction {
             store: self.clone(),
             process,
+            pending,
+        }
+    }
+
+    /// Commits an action's transactions and notifies subscribers once.
+    pub fn commit_transactions(&self, transactions: Vec<Transaction<T>>) {
+        let mut committed = false;
+        for transaction in transactions {
+            if transaction.pending {
+                self.state.get().model.commit(transaction.process);
+                committed = true;
+            }
+        }
+        self.latest.set(None);
+        if committed {
+            self.refresh();
         }
     }
 
@@ -146,6 +194,7 @@ where
 pub struct Transaction<T: LiminalModel> {
     store: Store<T>,
     process: ProcessId,
+    pending: bool,
 }
 
 impl<T> Transaction<T>
@@ -153,7 +202,11 @@ where
     T: LiminalModel,
 {
     pub fn commit(self) -> Option<T> {
-        self.store.commit_process(self.process)
+        if self.pending {
+            self.store.commit_process(self.process)
+        } else {
+            None
+        }
     }
 
     pub fn rollback(self) -> bool {
@@ -231,13 +284,13 @@ mod tests {
         let mut action = store.action(action! {
             model.count.update(|count| *count += 1);
             model.name.push('!');
-            model.date.set(Some("pending".into()));
+            model.date.update(|date| *date = Some("pending".into()));
 
             std::future::ready(()).await;
 
             model.count.update(|count| *count += 1);
             model.name.push('!');
-            model.date.set(Some("settled".into()));
+            model.date.update(|date| *date = Some("settled".into()));
         });
 
         block_on(action(()));

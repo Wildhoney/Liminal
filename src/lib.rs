@@ -32,14 +32,22 @@ pub enum Op<T = ()> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DraftField<T> {
     value: T,
+    pending: bool,
 }
 
 impl<T> DraftField<T> {
     pub fn new(value: T) -> Self {
-        Self { value }
+        Self {
+            value,
+            pending: false,
+        }
     }
     pub fn into_value(self) -> T {
         self.value
+    }
+
+    pub fn is_pending(&self) -> bool {
+        self.pending
     }
 
     pub fn write(&mut self) -> &mut T {
@@ -60,9 +68,6 @@ impl<T> DraftField<T> {
         mutate(&mut self.value)
     }
 
-    pub fn set(&mut self, value: T) {
-        self.value = value;
-    }
 }
 
 impl<T> std::ops::Deref for DraftField<T> {
@@ -103,6 +108,7 @@ where
     fn add_assign(&mut self, rhs: Op<T>) {
         if let Op::Update(value) = rhs {
             self.value += value;
+            self.pending = true;
         }
     }
 }
@@ -114,26 +120,32 @@ where
     fn sub_assign(&mut self, rhs: Op<T>) {
         if let Op::Update(value) = rhs {
             self.value -= value;
+            self.pending = true;
         }
     }
 }
 
 #[derive(Clone)]
 pub struct Tracked<T> {
-    value: ::leptos::prelude::ReadSignal<T>,
+    committed: ::leptos::prelude::ReadSignal<T>,
+    draft: ::leptos::prelude::ReadSignal<T>,
     pending: ::leptos::prelude::ReadSignal<bool>,
-    set_value: ::leptos::prelude::WriteSignal<T>,
+    set_committed: ::leptos::prelude::WriteSignal<T>,
+    set_draft: ::leptos::prelude::WriteSignal<T>,
     set_pending: ::leptos::prelude::WriteSignal<bool>,
 }
 
 impl<T: Clone + Send + Sync + 'static> Tracked<T> {
-    pub fn new(value: T, pending: bool) -> Self {
-        let (value, set_value) = ::leptos::prelude::signal(value);
+    pub fn new(committed: T, draft: T, pending: bool) -> Self {
+        let (committed_signal, set_committed) = ::leptos::prelude::signal(committed);
+        let (draft_signal, set_draft) = ::leptos::prelude::signal(draft);
         let (pending, set_pending) = ::leptos::prelude::signal(pending);
         Self {
-            value,
+            committed: committed_signal,
+            draft: draft_signal,
             pending,
-            set_value,
+            set_committed,
+            set_draft,
             set_pending,
         }
     }
@@ -141,10 +153,14 @@ impl<T: Clone + Send + Sync + 'static> Tracked<T> {
         self.pending
     }
     pub fn get(&self) -> T {
-        self.value.get()
+        self.committed.get()
     }
-    pub fn update(&self, value: T, pending: bool) {
-        self.set_value.set(value);
+    pub fn draft(&self) -> ::leptos::prelude::ReadSignal<T> {
+        self.draft
+    }
+    pub fn update(&self, committed: T, draft: T, pending: bool) {
+        self.set_committed.set(committed);
+        self.set_draft.set(draft);
         self.set_pending.set(pending);
     }
 }
@@ -154,6 +170,7 @@ pub trait LiminalModel: Clone + Send + Sync + 'static {
     type Draft;
     fn draft(&self) -> Self::Draft;
     fn finish(draft: Self::Draft) -> Self;
+    fn has_pending(draft: &Self::Draft) -> bool;
     fn view(committed: &Self, draft: &Self) -> Self::View;
     fn update_view(view: &Self::View, committed: &Self, draft: &Self);
 }
@@ -244,6 +261,10 @@ impl<T> Field<T> {
         Some(annotation.value)
     }
 
+    pub fn replace(&self, value: T) {
+        *self.committed.write().unwrap() = value;
+    }
+
     pub fn rollback(&self, process: ProcessId) -> bool {
         self.pending
             .write()
@@ -316,7 +337,7 @@ mod tests {
         field.write().push(3);
         field.update(|values| values.push(4));
         let removed = field.try_update(|values| values.pop());
-        field.set(vec![removed.unwrap(), 5]);
+        field.update(|values| *values = vec![removed.unwrap(), 5]);
         assert_eq!(*field, vec![4, 5]);
     }
 }
