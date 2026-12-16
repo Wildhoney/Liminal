@@ -58,13 +58,11 @@ fn App() -> impl IntoView {
             <section class="card">
                 <p class="value">
                     {view::read!(model.count)}
-                    {view::when!(op::updating!(model.count), <span class="spinner" aria-label="pending"></span>)}
+                    {view::is!(op::updating!(model.count), <span class="spinner" aria-label="pending"></span>)}
                 </p>
 
                 <p class="meta">
-                    <Show when=view::read!(model.date.is_some())>
-                        <span>"Last changed: " {view::read!(model.date.unwrap_or_default())}</span>
-                    </Show>
+                    {view::is!(model.date.is_some(), <span>"Last changed: " {view::read!(model.date.unwrap_or_default())}</span>)}
 
                     <span>{view::read!(if op::pending!(model.count) { "pending" } else { "settled" })}</span>
                 </p>

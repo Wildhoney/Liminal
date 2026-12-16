@@ -74,11 +74,9 @@ fn App() -> impl IntoView {
 
         <p>
             {view::read!(model.count)}
-            {view::when!(op::updating!(model.count), <span class="spinner">"⟳"</span>)}
+            {view::is!(op::updating!(model.count), <span class="spinner">"⟳"</span>)}
         </p>
-        <Show when=view::read!(model.date.is_some())>
-            <p>"Last changed: " {view::read!(model.date.unwrap_or_default())}</p>
-        </Show>
+        {view::is!(model.date.is_some(), <p>"Last changed: " {view::read!(model.date.unwrap_or_default())}</p>)}
 
         <button on:click=increment disabled=op::updating!(model.count)>
             "+"

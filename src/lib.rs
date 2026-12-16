@@ -31,7 +31,16 @@ macro_rules! pending {
 }
 
 #[macro_export]
-macro_rules! when {
+macro_rules! is {
+    ($model:ident.$field:ident.$method:ident($($args:tt)*), $($children:tt)*) => {
+        move || {
+            if $model.$field.get().$method($($args)*) {
+                Some(::leptos::view! { $($children)* })
+            } else {
+                None
+            }
+        }
+    };
     ($when:expr, $($children:tt)*) => {
         move || {
             if $when {
@@ -78,7 +87,7 @@ pub mod op {
 }
 
 pub mod view {
-    pub use crate::{read, when};
+    pub use crate::{is, read};
 }
 
 pub type ProcessId = u64;
