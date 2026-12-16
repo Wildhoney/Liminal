@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_macro_input, Block, Data, DeriveInput, Fields};
+use syn::{parse_macro_input, Block, Data, DeriveInput, Expr, Fields};
 
 struct HasAwait(bool);
 
@@ -23,7 +23,12 @@ fn has_await(statement: &syn::Stmt) -> bool {
 #[proc_macro]
 pub fn action(input: TokenStream) -> TokenStream {
     let input: proc_macro2::TokenStream = input.into();
-    let block: Block = syn::parse2(quote!({ #input }))
+    let (store, body) = if let Ok(parsed) = syn::parse2::<ExprComma>(input.clone()) {
+        (Some(parsed.expr), parsed.rest)
+    } else {
+        (None, input)
+    };
+    let block: Block = syn::parse2(quote!({ #body }))
         .expect("liminal::action! expects a Rust block of statements");
     let mut sections: Vec<Vec<syn::Stmt>> = vec![Vec::new()];
     let mut awaits = Vec::new();
@@ -51,12 +56,37 @@ pub fn action(input: TokenStream) -> TokenStream {
         }
     }
 
-    quote! {
-        move |store, _| async move {
-            #body
+    let expanded = if let Some(store) = store {
+        quote! {
+            #store.action(move |store, _| async move {
+                #body
+            })
         }
+    } else {
+        quote! {
+            move |store, _| async move {
+                #body
+            }
+        }
+    };
+
+    expanded.into()
+}
+
+struct ExprComma {
+    expr: Expr,
+    rest: proc_macro2::TokenStream,
+}
+
+impl syn::parse::Parse for ExprComma {
+    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        let expr = input.parse()?;
+        input.parse::<syn::Token![,]>()?;
+        Ok(Self {
+            expr,
+            rest: input.parse()?,
+        })
     }
-    .into()
 }
 
 #[proc_macro_derive(Liminal)]

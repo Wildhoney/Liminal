@@ -185,7 +185,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::{action, new, Liminal, Op};
-    use ::leptos::prelude::{Get, Owner};
+    use ::leptos::prelude::Owner;
     use std::future::Future;
     use std::pin::Pin;
     use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
@@ -194,7 +194,7 @@ mod tests {
     struct Model {
         count: i64,
         name: String,
-        date: String,
+        date: Option<String>,
     }
 
     fn block_on<F: Future>(mut future: F) -> F::Output {
@@ -224,22 +224,20 @@ mod tests {
         let store = new(Model {
             count: 0,
             name: "Miso".into(),
-            date: "never".into(),
+            date: None,
         });
         let view = store.model();
 
         let mut action = store.action(action! {
             model.count += Op::Update(1);
             model.name.push('!');
-            model.date.clear();
-            model.date.push_str("pending");
+            model.date.set_op(Op::Update(Some("pending".into())));
 
             std::future::ready(()).await;
 
             model.count += 1;
             model.name.push('!');
-            model.date.clear();
-            model.date.push_str("settled");
+            model.date.set_op(Op::Update(Some("settled".into())));
         });
 
         block_on(action(()));
@@ -247,8 +245,8 @@ mod tests {
         assert_eq!(store.refresh_count(), 2);
         assert_eq!(store.draft().count, 2);
         assert_eq!(store.draft().name, "Miso!!");
-        assert_eq!(store.draft().date, "settled");
-        assert_eq!(view.count.value.get(), 2);
+        assert_eq!(store.draft().date, Some("settled".into()));
+        assert_eq!(view.count.get(), 2);
     }
 }
 

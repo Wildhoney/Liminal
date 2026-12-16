@@ -3,7 +3,7 @@
 //! A field's [`Field::draft`] is the most recently annotated pending value,
 //! falling back to the committed value when no annotations remain.
 
-use ::leptos::prelude::Set;
+use ::leptos::prelude::{Get, Set};
 use indexmap::IndexMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -40,6 +40,12 @@ impl<T> DraftField<T> {
     }
     pub fn into_value(self) -> T {
         self.value
+    }
+
+    pub fn set_op(&mut self, op: Op<T>) {
+        if let Op::Update(value) = op {
+            self.value = value;
+        }
     }
 }
 
@@ -98,13 +104,13 @@ where
 
 #[derive(Clone)]
 pub struct Tracked<T> {
-    pub value: ::leptos::prelude::ReadSignal<T>,
+    value: ::leptos::prelude::ReadSignal<T>,
     pending: ::leptos::prelude::ReadSignal<bool>,
     set_value: ::leptos::prelude::WriteSignal<T>,
     set_pending: ::leptos::prelude::WriteSignal<bool>,
 }
 
-impl<T: Send + Sync + 'static> Tracked<T> {
+impl<T: Clone + Send + Sync + 'static> Tracked<T> {
     pub fn new(value: T, pending: bool) -> Self {
         let (value, set_value) = ::leptos::prelude::signal(value);
         let (pending, set_pending) = ::leptos::prelude::signal(pending);
@@ -117,6 +123,9 @@ impl<T: Send + Sync + 'static> Tracked<T> {
     }
     pub fn pending(&self) -> ::leptos::prelude::ReadSignal<bool> {
         self.pending
+    }
+    pub fn get(&self) -> T {
+        self.value.get()
     }
     pub fn update(&self, value: T, pending: bool) {
         self.set_value.set(value);

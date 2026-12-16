@@ -30,7 +30,7 @@ fn App() -> impl IntoView {
             <h1>"Liminal cats"</h1>
             <p>"Committed state stays stable while a pending annotation is visible through draft()."</p>
             <section>
-                <p>"Committed cats: " {move || store.model().cats.value.get().len()}</p>
+                <p>"Committed cats: " {move || store.model().cats.get().len()}</p>
                 <p>"Draft cats: " {move || store.draft().cats.len()}</p>
                 <Show when=move || store.model().cats.pending().get()>
                     <p class="pending-cat">"Pip · pending"</p>

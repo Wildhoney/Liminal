@@ -6,7 +6,7 @@ use std::time::Duration;
 #[derive(Clone, PartialEq, Liminal)]
 struct Model {
     count: i64,
-    date: String,
+    date: Option<String>,
 }
 
 fn now() -> String {
@@ -17,27 +17,23 @@ fn now() -> String {
 fn App() -> impl IntoView {
     let store = liminal::new(Model {
         count: 0,
-        date: now(),
+        date: None,
     });
 
     let mut increment = store.action(liminal::action! {
         model.count += Op::Update(1);
-        model.date.clear();
-        model.date.push_str(&now());
+        model.date.set_op(Op::Update(Some(now())));
         sleep(Duration::from_secs(2)).await;
         model.count += 1;
-        model.date.clear();
-        model.date.push_str(&now());
+        model.date.set_op(Op::Update(Some(now())));
     });
 
     let mut decrement = store.action(liminal::action! {
         model.count -= Op::Update(1);
-        model.date.clear();
-        model.date.push_str(&now());
+        model.date.set_op(Op::Update(Some(now())));
         sleep(Duration::from_secs(2)).await;
         model.count -= 1;
-        model.date.clear();
-        model.date.push_str(&now());
+        model.date.set_op(Op::Update(Some(now())));
     });
 
     let run_increment = move |_| {
@@ -57,13 +53,15 @@ fn App() -> impl IntoView {
             </div>
             <section class="card">
                 <p class="value">
-                    {store.model().count.value}
+                    {move || store.model().count.get()}
                     <Show when=move || store.model().count.pending().get()>
                         <span class="spinner" aria-label="pending"></span>
                     </Show>
                 </p>
                 <p class="meta">
-                    <span>{store.model().date.value}</span>
+                    <Show when=move || store.model().date.get().is_some()>
+                        <span>"Last changed: " {move || store.model().date.get().unwrap_or_default()}</span>
+                    </Show>
                     <span>{move || if store.model().count.pending().get() { "pending" } else { "settled" }}</span>
                 </p>
             </section>
