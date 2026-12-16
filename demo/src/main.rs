@@ -37,8 +37,9 @@ fn App() -> impl IntoView {
         model.date = Some(now());
     });
 
+    let date = read!(model.date);
     Effect::new(move |_| {
-        if let Some(date) = model.date.get() {
+        if let Some(date) = date() {
             web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
         }
     });
