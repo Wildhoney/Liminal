@@ -11,25 +11,6 @@ extern crate self as liminal;
 
 pub type ProcessId = u64;
 
-/// Build an async Leptos action callback without manually spelling out closure boilerplate.
-#[macro_export]
-macro_rules! action {
-    ($store:expr, |$argument:pat_param| $body:block) => {{
-        let store = $store;
-        move |$argument| async move $body
-    }};
-    ($store:expr, $body:block) => {{
-        let store = $store;
-        move |_| async move $body
-    }};
-    (|$argument:pat_param| $body:block) => {{
-        move |$argument| async move $body
-    }};
-    ($body:block) => {{
-        move |_| async move $body
-    }};
-}
-
 #[macro_export]
 macro_rules! produce {
     ($store:expr, |$draft:ident| $body:block) => {{
@@ -241,7 +222,7 @@ impl<T> Field<T> {
 
 pub mod leptos;
 pub use leptos::{store, Store, Transaction};
-pub use liminal_macros::Liminal;
+pub use liminal_macros::{action, Liminal};
 
 #[derive(Debug)]
 pub struct State<T> {

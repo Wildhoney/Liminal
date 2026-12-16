@@ -32,20 +32,15 @@ fn App() -> impl IntoView {
     let store = liminal::store(Model { count: 0, name: "Miso".into() });
 
     let increment = store.action(liminal::action! {
+        model.name.push('!');
         sleep(Duration::from_secs(10)).await;
-        store.produce(|model| {
-            model.name.push('!');
-        });
+        model.name.push('!');
     });
 
     let decrement = store.action(liminal::action! {
-        store.produce(|model| {
-            model.count -= Op::Update(1);
-        });
+        model.count -= Op::Update(1);
         sleep(Duration::from_secs(10)).await;
-        store.produce(|model| {
-            model.count -= 1;
-        });
+        model.count -= 1;
     });
 
     view! {

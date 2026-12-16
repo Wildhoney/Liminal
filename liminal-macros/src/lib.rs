@@ -1,6 +1,61 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_macro_input, Data, DeriveInput, Fields};
+use syn::{parse_macro_input, Block, Data, DeriveInput, Fields};
+
+struct HasAwait(bool);
+
+impl<'ast> syn::visit::Visit<'ast> for HasAwait {
+    fn visit_expr_await(&mut self, _: &'ast syn::ExprAwait) {
+        self.0 = true;
+    }
+}
+
+fn has_await(statement: &syn::Stmt) -> bool {
+    let mut visitor = HasAwait(false);
+    syn::visit::Visit::visit_stmt(&mut visitor, statement);
+    visitor.0
+}
+
+/// Build an async action whose synchronous sections are each one transaction.
+///
+/// The generated closure receives its store from `Store::action`, so callers do
+/// not have to clone or pass the store through the action body.
+#[proc_macro]
+pub fn action(input: TokenStream) -> TokenStream {
+    let block = parse_macro_input!(input as Block);
+    let mut sections: Vec<Vec<syn::Stmt>> = vec![Vec::new()];
+    let mut awaits = Vec::new();
+
+    for statement in block.stmts {
+        if has_await(&statement) {
+            awaits.push(statement);
+            sections.push(Vec::new());
+        } else if let Some(section) = sections.last_mut() {
+            section.push(statement);
+        }
+    }
+
+    let mut body = proc_macro2::TokenStream::new();
+    for (index, section) in sections.iter().enumerate() {
+        if !section.is_empty() {
+            body.extend(quote! {
+                store.produce(|model| {
+                    #(#section)*
+                });
+            });
+        }
+        if let Some(await_statement) = awaits.get(index) {
+            body.extend(quote! { #await_statement });
+        }
+    }
+
+    quote! {
+        move |store, _| async move {
+            #body
+        }
+    }
+    .into()
+}
 
 #[proc_macro_derive(Liminal)]
 pub fn derive_liminal(input: TokenStream) -> TokenStream {
