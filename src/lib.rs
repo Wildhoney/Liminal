@@ -348,6 +348,11 @@ impl<T> Field<T> {
         self.pending.write().unwrap().clear();
     }
 
+    pub fn replace_for(&self, process: ProcessId, value: T) {
+        self.pending.write().unwrap().shift_remove(&process);
+        *self.committed.write().unwrap() = value;
+    }
+
     pub fn rollback(&self, process: ProcessId) -> bool {
         self.pending
             .write()

@@ -77,9 +77,9 @@ fn expand(input: TokenStream) -> TokenStream {
         if !section.is_empty() {
             let section = rewrite_assignments(section);
             let produce = if awaits.get(index).is_some() {
-                quote! { store.produce(|model| { #(#section)* }) }
+                quote! { store.produce_for(process, |model| { #(#section)* }) }
             } else {
-                quote! { store.produce_without_refresh(|model| { #(#section)* }) }
+                quote! { store.produce_for_without_refresh(process, |model| { #(#section)* }) }
             };
             body.extend(quote! {
                 let transaction = #produce;
@@ -94,6 +94,7 @@ fn expand(input: TokenStream) -> TokenStream {
     let expanded = quote! {
         ::liminal::ActionBody::<_>::from(Box::new(move |store, _| Box::pin(async move {
             let mut transactions = Vec::new();
+            let process = store.process();
             #body
             store.commit_transactions(transactions);
         })))

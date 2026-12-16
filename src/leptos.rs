@@ -85,6 +85,17 @@ where
         self.produce_with_refresh(crate::Op::Update(()), mutate, true)
     }
 
+    pub fn process(&self) -> ProcessId {
+        self.state.get().process()
+    }
+
+    pub fn produce_for<F>(&self, process: ProcessId, mutate: F) -> Transaction<T>
+    where
+        F: FnOnce(&mut T::Draft),
+    {
+        self.produce_for_with_refresh(process, crate::Op::Update(()), mutate, true)
+    }
+
     pub fn produce_with<F>(&self, op: crate::Op<()>, mutate: F) -> Transaction<T>
     where
         T: LiminalModel,
@@ -105,6 +116,17 @@ where
         self.produce_with_refresh(crate::Op::Update(()), mutate, false)
     }
 
+    pub fn produce_for_without_refresh<F>(
+        &self,
+        process: ProcessId,
+        mutate: F,
+    ) -> Transaction<T>
+    where
+        F: FnOnce(&mut T::Draft),
+    {
+        self.produce_for_with_refresh(process, crate::Op::Update(()), mutate, false)
+    }
+
     fn produce_with_refresh<F>(
         &self,
         op: crate::Op<()>,
@@ -115,21 +137,29 @@ where
         T: LiminalModel,
         F: FnOnce(&mut T::Draft),
     {
+        let process = self.state.get().process();
+        self.produce_for_with_refresh(process, op, mutate, refresh)
+    }
+
+    fn produce_for_with_refresh<F>(
+        &self,
+        process: ProcessId,
+        op: crate::Op<()>,
+        mutate: F,
+        refresh: bool,
+    ) -> Transaction<T>
+    where
+        F: FnOnce(&mut T::Draft),
+    {
         let mut draft = self.draft().draft();
         mutate(&mut draft);
         let pending = T::has_pending(&draft);
         let draft = T::finish(draft);
-        let process = self.state.get().process();
-        let had_pending = self.state.get().model.pending();
         if pending {
             self.state.get().model.annotate_with(process, draft, op);
             self.latest.set(Some(process));
         } else {
-            if had_pending {
-                self.state.get().model.replace_and_clear(draft);
-            } else {
-                self.state.get().model.replace(draft);
-            }
+            self.state.get().model.replace_for(process, draft);
         }
         if refresh || !pending {
             self.refresh();
