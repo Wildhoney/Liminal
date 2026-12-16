@@ -184,7 +184,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::{action, new, Liminal, Op};
+    use crate::{action, new, Liminal};
     use ::leptos::prelude::Owner;
     use std::future::Future;
     use std::pin::Pin;
@@ -229,13 +229,13 @@ mod tests {
         let view = store.model();
 
         let mut action = store.action(action! {
-            model.count += Op::Update(1);
+            model.count.update(|count| *count += 1);
             model.name.push('!');
             model.date.set(Some("pending".into()));
 
             std::future::ready(()).await;
 
-            model.count += 1;
+            model.count.update(|count| *count += 1);
             model.name.push('!');
             model.date.set(Some("settled".into()));
         });

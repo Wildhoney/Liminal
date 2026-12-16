@@ -1,6 +1,6 @@
 use gloo_timers::future::sleep;
 use leptos::prelude::*;
-use liminal::{Liminal, Op};
+use liminal::Liminal;
 use std::time::Duration;
 
 #[derive(Clone, PartialEq, Liminal)]
@@ -21,7 +21,7 @@ fn App() -> impl IntoView {
     });
 
     let mut increment = store.action(liminal::action! {
-        model.count += Op::Update(1);
+        model.count.update(|count| *count += 1);
         model.date.set(Some(now()));
         sleep(Duration::from_secs(2)).await;
         model.count += 1;
@@ -29,7 +29,7 @@ fn App() -> impl IntoView {
     });
 
     let mut decrement = store.action(liminal::action! {
-        model.count -= Op::Update(1);
+        model.count.update(|count| *count -= 1);
         model.date.set(Some(now()));
         sleep(Duration::from_secs(2)).await;
         model.count -= 1;
