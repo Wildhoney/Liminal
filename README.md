@@ -34,18 +34,18 @@ fn App() -> impl IntoView {
 
     let increment = store.action(liminal::action! {
         model.count += Op::Update(1);
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
         sleep(Duration::from_secs(10)).await;
         model.count += 1;
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
     });
 
     let decrement = store.action(liminal::action! {
         model.count -= Op::Update(1);
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
         sleep(Duration::from_secs(10)).await;
         model.count -= 1;
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
     });
 
     view! {

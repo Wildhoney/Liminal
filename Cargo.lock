@@ -803,6 +803,7 @@ dependencies = [
  "js-sys",
  "leptos",
  "liminal",
+ "web-sys",
 ]
 
 [[package]]

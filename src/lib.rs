@@ -42,10 +42,26 @@ impl<T> DraftField<T> {
         self.value
     }
 
-    pub fn set_op(&mut self, op: Op<T>) {
-        if let Op::Update(value) = op {
-            self.value = value;
-        }
+    pub fn write(&mut self) -> &mut T {
+        &mut self.value
+    }
+
+    pub fn update<F>(&mut self, mutate: F)
+    where
+        F: FnOnce(&mut T),
+    {
+        mutate(&mut self.value);
+    }
+
+    pub fn try_update<F, R>(&mut self, mutate: F) -> R
+    where
+        F: FnOnce(&mut T) -> R,
+    {
+        mutate(&mut self.value)
+    }
+
+    pub fn set(&mut self, value: T) {
+        self.value = value;
     }
 }
 
@@ -292,5 +308,15 @@ mod tests {
         state.model.annotate(a, "a2");
         assert_eq!(state.model.draft(), "a2");
         assert_eq!(state.model.draft_for(b), Some("b1"));
+    }
+
+    #[test]
+    fn draft_field_supports_leptos_style_mutation_methods() {
+        let mut field = DraftField::new(vec![1, 2]);
+        field.write().push(3);
+        field.update(|values| values.push(4));
+        let removed = field.try_update(|values| values.pop());
+        field.set(vec![removed.unwrap(), 5]);
+        assert_eq!(*field, vec![4, 5]);
     }
 }

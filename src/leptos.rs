@@ -231,13 +231,13 @@ mod tests {
         let mut action = store.action(action! {
             model.count += Op::Update(1);
             model.name.push('!');
-            model.date.set_op(Op::Update(Some("pending".into())));
+            model.date.set(Some("pending".into()));
 
             std::future::ready(()).await;
 
             model.count += 1;
             model.name.push('!');
-            model.date.set_op(Op::Update(Some("settled".into())));
+            model.date.set(Some("settled".into()));
         });
 
         block_on(action(()));

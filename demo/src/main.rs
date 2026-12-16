@@ -22,18 +22,24 @@ fn App() -> impl IntoView {
 
     let mut increment = store.action(liminal::action! {
         model.count += Op::Update(1);
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
         sleep(Duration::from_secs(2)).await;
         model.count += 1;
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
     });
 
     let mut decrement = store.action(liminal::action! {
         model.count -= Op::Update(1);
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
         sleep(Duration::from_secs(2)).await;
         model.count -= 1;
-        model.date.set_op(Op::Update(Some(now())));
+        model.date.set(Some(now()));
+    });
+
+    Effect::new(move |_| {
+        if let Some(date) = store.model().date.get() {
+            web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
+        }
     });
 
     let run_increment = move |_| {
