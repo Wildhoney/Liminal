@@ -101,12 +101,10 @@ struct Cat {
     name: String,
 }
 
-let mut cats = view::read!(model.cats).to_vec();
-cats.push(op::set::adding!(Cat {
+model.cats.insert(op::set::adding!(Cat {
     id: view::id!(),
     name: "—".into(),
 }));
-model.cats = cats;
 ```
 
 Read markers with `op::is` and set them with `op::set`:
@@ -131,11 +129,14 @@ liminal::produce!(store, |model| model.name.push('!'));
 That block observes every update that settled during the sleep. The macro cannot make an arbitrary captured value fresh, so assigning a pre-read `name` is intentionally not the safe form.
 
 ```rust
-let store = liminal::new(Model { cats: vec![] });
+let store = liminal::new(Model {
+    cats: indexmap::IndexSet::new(),
+});
 store.produce(|model| {
-    model.cats.push(op::set::adding!(Cat::new(
+    model.cats.insert(op::set::adding!(Cat::new(
         liminal::id!(),
         "Pip".into(),
+        "cat.jpg".into(),
     )));
 });
 

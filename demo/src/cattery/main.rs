@@ -15,7 +15,9 @@ use self::model::{Model, Placeholders};
 #[component]
 pub fn App() -> impl IntoView {
     let placeholders = Placeholders::new();
-    let (model, action) = store(Model { cats: vec![] });
+    let (model, action) = store(Model {
+        cats: indexmap::IndexSet::new(),
+    });
     let actions = create(action, placeholders);
 
     let add = actions.add.clone();

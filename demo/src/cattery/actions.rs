@@ -20,27 +20,31 @@ pub fn create(
     let add = action(view::routine! {
         let id = view::id!();
 
-        op::list::add!(model.cats, op::set::adding! Cat {
+        model.cats.insert(op::set::adding!(Cat {
             id: id.clone(),
             name: "—".into(),
             image: placeholders.empty.into(),
-        });
+        }));
 
         let result = get_cat(id.clone()).await;
-        op::list::update!(model.cats, result, |a| a.id == id);
+        if let Ok(cat) = result {
+            model.cats.update(cat, |a| a.id == id);
+        }
     });
 
     let adopt = action(view::routine! { |id| {
-        op::list::remove!(model.cats, op::set::removing! cat, |existing| existing.id == id);
+        model
+            .cats
+            .mark_where(liminal::Op::Removing, |existing| existing.id == id);
 
         sleep(Duration::from_millis(500 + (js_sys::Math::random() * 2_000.0) as u64)).await;
-        op::list::remove!(model.cats, cat, |a| a.id == id);
+        model.cats.remove_where(|a| a.id == id);
     } });
 
     let new = action(view::routine! {
-        model.cats = Vec::new();
+        model.cats = indexmap::IndexSet::new();
         sleep(Duration::from_secs(2)).await;
-        model.cats = Vec::new();
+        model.cats = indexmap::IndexSet::new();
     });
 
     Actions {

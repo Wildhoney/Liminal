@@ -1,4 +1,6 @@
+use indexmap::IndexSet;
 use liminal::Store;
+use std::hash::{Hash, Hasher};
 
 #[liminal::item]
 #[derive(Clone, PartialEq)]
@@ -8,9 +10,19 @@ pub struct Cat {
     pub image: String,
 }
 
+impl Eq for Cat {}
+
+impl Hash for Cat {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+        self.name.hash(state);
+        self.image.hash(state);
+    }
+}
+
 #[derive(Clone, PartialEq, Store)]
 pub struct Model {
-    pub cats: Vec<Cat>,
+    pub cats: IndexSet<Cat>,
 }
 
 #[derive(Clone, Copy)]
@@ -70,6 +82,21 @@ mod tests {
         assert_eq!(cats.get().len(), 1);
         let item = cats.get().first().unwrap().clone();
         assert!(op::is::adding!(item));
+    }
+
+    #[test]
+    fn index_set_insert_keeps_markers_and_replaces_by_identity() {
+        let mut cats = DraftField::new(IndexSet::new());
+        cats.insert(op::set::adding!(cat()));
+
+        let mut resolved = cat();
+        resolved.name = "Juniper".into();
+        cats.update_where(resolved, |item| item.id == "cat-1");
+
+        assert_eq!(cats.get().len(), 1);
+        assert_eq!(cats.get().first().unwrap().name, "Juniper");
+        let item = cats.get().first().unwrap().clone();
+        assert!(!op::is::pending!(item));
     }
 
     #[test]

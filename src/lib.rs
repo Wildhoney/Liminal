@@ -4,7 +4,7 @@
 //! falling back to the committed value when no annotations remain.
 
 use ::leptos::prelude::{Get, Set};
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
@@ -226,10 +226,6 @@ macro_rules! sorting {
 }
 
 pub mod op {
-    pub mod list {
-        pub use crate::{list_add as add, list_remove as remove, list_update as update};
-    }
-
     pub mod is {
         pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
     }
@@ -240,37 +236,6 @@ pub mod op {
             set_updating as updating,
         };
     }
-}
-
-#[macro_export]
-macro_rules! list_add {
-    ($model:ident.$field:ident, op::set::adding! $ty:ident { $( $member:ident $( : $value:expr )? ),* $(,)? }) => {
-        $model.$field.add($crate::set_adding!($ty { $( $member $( : $value )? ),* }))
-    };
-    ($model:ident.$field:ident, $item:expr) => {
-        $model.$field.add($item)
-    };
-}
-
-#[macro_export]
-macro_rules! list_update {
-    ($model:ident.$field:ident, $result:expr, |$item:ident| $predicate:expr) => {
-        if let Ok($item) = $result {
-            $model.$field.update_where($item, |$item| $predicate);
-        }
-    };
-}
-
-#[macro_export]
-macro_rules! list_remove {
-    ($model:ident.$field:ident, op::set::removing! $item:ident, |$existing:ident| $predicate:expr) => {
-        $model
-            .$field
-            .mark_where($crate::Op::Removing, |$existing| $predicate)
-    };
-    ($model:ident.$field:ident, $item:ident, |$existing:ident| $predicate:expr) => {
-        $model.$field.remove_where(|$existing| $predicate)
-    };
 }
 
 pub mod view {
@@ -419,6 +384,68 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
     {
         let position = self.value.iter().position(predicate)?;
         Some(self.value.remove(position))
+    }
+}
+
+impl<T> DraftField<IndexSet<T>>
+where
+    T: LiminalItem + Eq + std::hash::Hash,
+{
+    /// Inserts an item without changing the order of an existing identity.
+    pub fn insert(&mut self, value: T) -> bool {
+        self.pending |= value.is_pending();
+        self.value.insert(value)
+    }
+
+    pub fn update_where<F>(&mut self, value: T, predicate: F)
+    where
+        F: FnMut(&T) -> bool,
+    {
+        if let Some(position) = self.value.iter().position(predicate) {
+            self.pending = value.is_pending();
+            self.value.shift_remove_index(position);
+            self.value.shift_insert(position, value);
+        }
+    }
+
+    pub fn mark_where<F>(&mut self, operation: Op, predicate: F)
+    where
+        F: FnMut(&T) -> bool,
+    {
+        if let Some(position) = self.value.iter().position(predicate) {
+            let marked = self
+                .value
+                .get_index(position)
+                .unwrap()
+                .clone()
+                .with_operation(operation);
+            self.value.shift_remove_index(position);
+            self.value.shift_insert(position, marked);
+            self.pending = true;
+        }
+    }
+
+    pub fn remove(&mut self, item: T) -> Option<T> {
+        let position = self
+            .value
+            .iter()
+            .position(|current| current.same_item(&item))?;
+        if item.has_operation(Op::Removing) {
+            self.pending = true;
+            self.value.shift_remove_index(position);
+            self.value.shift_insert(position, item);
+            None
+        } else {
+            self.value.shift_remove_index(position)
+        }
+    }
+
+    pub fn remove_where<F>(&mut self, predicate: F) -> Option<T>
+    where
+        F: FnMut(&T) -> bool,
+    {
+        let position = self.value.iter().position(predicate)?;
+        self.value.shift_remove_index(position)
     }
 }
 
