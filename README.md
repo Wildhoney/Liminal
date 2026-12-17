@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/liminal-state-layers.png" alt="A hummingbird with overlapping pending wing positions" width="260">
+  <img src="media/liminal-state-layers.png" alt="Liminal hummingbird logo representing overlapping pending states" width="180">
 </p>
 
 <h1 align="center">Liminal</h1>
@@ -18,11 +18,11 @@ web-sys = { version = "0.3", features = ["console"] }
 
 ```rust
 use leptos::prelude::*;
-use liminal::{store, Liminal, Op};
+use liminal::{store, Op, Store};
 use liminal::view;
 use liminal::op;
 
-#[derive(Clone, PartialEq, Liminal)]
+#[derive(Clone, PartialEq, Store)]
 struct Model {
     count: i64,
     date: Option<String>,
@@ -36,22 +36,18 @@ fn App() -> impl IntoView {
     });
 
     let increment = action(view::routine! {
-        model.count += Op::Update(1);
-        model.date = Some(now());
+        op::updating!(model.count + 1);
+        op::updating!(model.date = Some(now()));
 
         sleep(Duration::from_secs(10)).await;
-
-        model.count += 1;
         model.date = Some(now());
     });
 
     let decrement = action(view::routine! {
-        model.count -= Op::Update(1);
-        model.date = Some(now());
+        op::updating!(model.count - 1);
+        op::updating!(model.date = Some(now()));
 
         sleep(Duration::from_secs(10)).await;
-
-        model.count -= 1;
         model.date = Some(now());
     });
 
@@ -76,7 +72,7 @@ fn App() -> impl IntoView {
             {view::read!(model.count)}
             {view::is!(op::updating!(model.count), <span class="spinner">"⟳"</span>)}
         </p>
-        {view::is!(model.date.is_some(), <p>"Last changed: " {view::read!(model.date.unwrap_or_default())}</p>)}
+        {view::is!(model.date.is_some(), <p>"Date: " {view::read!(model.date.map(|date| HumanTime::from(DateTime::parse_from_rfc3339(&date).unwrap()).to_string()).unwrap_or_default())}</p>)}
 
         <button on:click=increment disabled=op::updating!(model.count)>
             "+"
@@ -137,6 +133,13 @@ store.settle();                                    // resolve the latest annotat
 ```
 
 The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.
+
+The demo uses `chrono-humanize` to format timestamps at the view boundary:
+
+```rust
+view::read!(model.date.map(|date| HumanTime::from(DateTime::parse_from_rfc3339(&date).unwrap()).to_string()).unwrap_or_default())
+// "just now", "2 seconds ago", "3 minutes ago", ...
+```
 
 ## About
 

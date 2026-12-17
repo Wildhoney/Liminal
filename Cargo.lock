@@ -790,19 +790,24 @@ name = "liminal"
 version = "0.1.0"
 dependencies = [
  "indexmap",
+ "js-sys",
  "leptos",
  "liminal-macros",
  "pretty_assertions",
+ "send_wrapper",
 ]
 
 [[package]]
 name = "liminal-demo"
 version = "0.1.0"
 dependencies = [
+ "gloo-net",
  "gloo-timers",
  "js-sys",
  "leptos",
  "liminal",
+ "serde",
+ "serde_json",
  "web-sys",
 ]
 

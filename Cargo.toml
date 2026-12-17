@@ -12,11 +12,10 @@ members = ["liminal-macros", "demo"]
 
 [dependencies]
 indexmap = "2.7"
+js-sys = "0.3"
 leptos = { version = "0.7", features = ["csr"] }
 liminal-macros = { path = "liminal-macros" }
-
-[[example]]
-name = "cats"
+send_wrapper = "0.6"
 
 [dev-dependencies]
 pretty_assertions = "1.4"

@@ -1,0 +1,62 @@
+use liminal::Store;
+
+#[liminal::item]
+#[derive(Clone, PartialEq)]
+pub struct Cat {
+    pub id: String,
+    pub name: String,
+    pub image: String,
+}
+
+#[derive(Clone, PartialEq, Store)]
+pub struct Model {
+    pub cats: Vec<Cat>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Placeholders {
+    pub image: &'static str,
+    pub placeholder: &'static str,
+}
+
+impl Placeholders {
+    pub const fn new() -> Self {
+        Self {
+            image: "assets/liminal-cats.png",
+            placeholder: "assets/cat-placeholder.svg",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use liminal::op;
+
+    fn cat() -> Cat {
+        Cat::new("cat-1".into(), "Miso".into(), "cat.jpg".into())
+    }
+
+    #[test]
+    fn item_markers_are_hidden_from_the_model_shape() {
+        let pending = op::set::pending!(cat());
+        let adding = op::set::adding!(cat());
+        let removing = op::set::removing!(cat());
+
+        assert!(op::is::pending!(pending));
+        assert!(op::is::adding!(adding));
+        assert!(op::is::removing!(removing));
+        assert!(!op::is::pending!(cat()));
+    }
+
+    #[test]
+    fn item_markers_can_be_combined_without_changing_business_fields() {
+        let marked = op::set::removing!(op::set::adding!(cat()));
+
+        assert_eq!(marked.id, "cat-1");
+        assert_eq!(marked.name, "Miso");
+        assert_eq!(marked.image, "cat.jpg");
+        assert!(op::is::adding!(marked));
+        assert!(op::is::removing!(marked));
+    }
+}

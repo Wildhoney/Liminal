@@ -24,9 +24,56 @@ macro_rules! read {
 }
 
 #[macro_export]
+macro_rules! handler {
+    ($action:expr) => {
+        move |_| ($action)(String::new())
+    };
+    ($action:expr, $argument:expr) => {{
+        let action = ($action).clone();
+        move |_| ((**action).borrow_mut())($argument.clone())
+    }};
+}
+
+#[macro_export]
+macro_rules! shared {
+    ($action:expr) => {
+        ::std::sync::Arc::new($crate::SendWrapper::new(::std::rc::Rc::new(
+            ::std::cell::RefCell::new($action),
+        )))
+    };
+}
+
+#[macro_export]
 macro_rules! pending {
     ($model:ident.$field:ident) => {
         $model.$field.pending().get()
+    };
+    ($item:ident()) => {
+        $crate::LiminalItem::is_pending(&$item())
+    };
+    ($item:ident) => {
+        $crate::LiminalItem::is_pending(&$item)
+    };
+    ($field:expr) => {
+        $field.pending().get()
+    };
+}
+
+#[macro_export]
+macro_rules! set_pending {
+    ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
+        $crate::LiminalItem::with_operation(
+            $ty {
+                $( $field $( : $value )? ),*,
+                __liminal_operations: $crate::OperationSet::new(),
+            },
+            $crate::Op::Update(()),
+        )
+    };
+    ($item:ident) => { $crate::LiminalItem::with_operation($item, $crate::Op::Update(())) };
+    ($value:expr) => { $crate::LiminalItem::with_operation($value, $crate::Op::Update(())) };
+    () => {
+        $crate::Op::Update(())
     };
 }
 
@@ -54,40 +101,135 @@ macro_rules! is {
 
 #[macro_export]
 macro_rules! updating {
-    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+    ($model:ident.$field:ident) => {
+        $crate::pending!($model.$field)
+    };
+}
+
+#[macro_export]
+macro_rules! set_updating {
+    ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
+        $crate::LiminalItem::with_operation(
+            $ty {
+                $( $field $( : $value )? ),*,
+                __liminal_operations: $crate::OperationSet::new(),
+            },
+            $crate::Op::Update(()),
+        )
+    };
+    ($item:ident) => { $crate::LiminalItem::with_operation($item, $crate::Op::Update(())) };
+    () => {
+        $crate::Op::Update(())
+    };
 }
 
 #[macro_export]
 macro_rules! adding {
-    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+    () => {
+        $crate::Op::Adding(())
+    };
+    ($model:ident.$field:ident) => {
+        $crate::pending!($model.$field)
+    };
+    ($item:ident) => {
+        $crate::LiminalItem::has_operation(&$item, $crate::Op::Adding(()))
+    };
+    ($value:expr) => {
+        $crate::Op::Adding($value)
+    };
+}
+
+#[macro_export]
+macro_rules! set_adding {
+    ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
+        $crate::LiminalItem::with_operation(
+            $ty {
+                $( $field $( : $value )? ),*,
+                __liminal_operations: $crate::OperationSet::new(),
+            },
+            $crate::Op::Adding(()),
+        )
+    };
+    ($item:ident) => { $crate::LiminalItem::with_operation($item, $crate::Op::Adding(())) };
+    ($value:expr) => { $crate::LiminalItem::with_operation($value, $crate::Op::Adding(())) };
 }
 
 #[macro_export]
 macro_rules! removing {
-    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+    ($model:ident.$field:ident) => {
+        $crate::pending!($model.$field)
+    };
+    ($item:ident) => {
+        $crate::LiminalItem::has_operation(&$item, $crate::Op::Removing)
+    };
+}
+
+#[macro_export]
+macro_rules! set_removing {
+    ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
+        $crate::LiminalItem::with_operation(
+            $ty {
+                $( $field $( : $value )? ),*,
+                __liminal_operations: $crate::OperationSet::new(),
+            },
+            $crate::Op::Removing,
+        )
+    };
+    ($item:ident) => {
+        $crate::LiminalItem::with_operation($item, $crate::Op::Removing)
+    };
+    ($value:expr) => {
+        $crate::LiminalItem::with_operation($value, $crate::Op::Removing)
+    };
+    () => {
+        $crate::Op::Removing
+    };
 }
 
 #[macro_export]
 macro_rules! replacing {
-    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+    ($model:ident.$field:ident) => {
+        $crate::pending!($model.$field)
+    };
 }
 
 #[macro_export]
 macro_rules! moving {
-    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+    ($model:ident.$field:ident) => {
+        $crate::pending!($model.$field)
+    };
 }
 
 #[macro_export]
 macro_rules! sorting {
-    ($model:ident.$field:ident) => { $crate::pending!($model.$field) };
+    ($model:ident.$field:ident) => {
+        $crate::pending!($model.$field)
+    };
 }
 
 pub mod op {
-    pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
+    pub mod is {
+        pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
+    }
+
+    pub mod set {
+        pub use crate::{
+            set_adding as adding, set_pending as pending, set_removing as removing,
+            set_updating as updating,
+        };
+    }
 }
 
 pub mod view {
-    pub use crate::{is, read, routine};
+    pub use crate::{handler, id, is, read, routine, shared};
+}
+
+#[macro_export]
+macro_rules! id {
+    () => {{
+        let symbol = ::js_sys::Symbol::for_(&format!("liminal-{}", ::js_sys::Math::random()));
+        String::from(symbol.to_string())
+    }};
 }
 
 pub type ProcessId = u64;
@@ -102,7 +244,9 @@ macro_rules! produce {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Op<T = ()> {
     Add,
+    Adding(T),
     Remove,
+    Removing,
     Update(T),
     Replace,
     Move,
@@ -124,6 +268,13 @@ impl<T> DraftField<T> {
     }
     pub fn into_value(self) -> T {
         self.value
+    }
+
+    pub fn get(&self) -> T
+    where
+        T: Clone,
+    {
+        self.value.clone()
     }
 
     pub fn is_pending(&self) -> bool {
@@ -148,6 +299,73 @@ impl<T> DraftField<T> {
         mutate(&mut self.value)
     }
 
+    /// Applies either a committed value or an optimistic operation.
+    ///
+    /// This is the target of assignments generated by `routine!`, allowing
+    /// both `model.field = value` and `model.field = Op::Update(value)` to use
+    /// the same surface syntax.
+    pub fn assign<V>(&mut self, value: V)
+    where
+        V: AssignValue<T>,
+    {
+        value.assign_to(self);
+    }
+}
+
+pub trait AssignValue<T> {
+    fn assign_to(self, field: &mut DraftField<T>);
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OperationSet {
+    values: Vec<Op>,
+}
+
+pub trait LiminalItem: Sized {
+    fn with_operation(self, operation: Op) -> Self;
+    fn has_operation(&self, operation: Op) -> bool;
+
+    fn is_pending(&self) -> bool {
+        self.has_operation(Op::Update(()))
+            || self.has_operation(Op::Adding(()))
+            || self.has_operation(Op::Removing)
+    }
+}
+
+impl OperationSet {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, operation: Op) {
+        if !self.values.contains(&operation) {
+            self.values.push(operation);
+        }
+    }
+
+    pub fn contains(&self, operation: Op) -> bool {
+        self.values.contains(&operation)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+}
+
+impl<T> AssignValue<T> for T {
+    fn assign_to(self, field: &mut DraftField<T>) {
+        field.value = self;
+        field.pending = false;
+    }
+}
+
+impl<T> AssignValue<T> for Op<T> {
+    fn assign_to(self, field: &mut DraftField<T>) {
+        if let Op::Update(value) | Op::Adding(value) = self {
+            field.value = value;
+            field.pending = true;
+        }
+    }
 }
 
 impl<T> std::ops::Deref for DraftField<T> {
@@ -363,8 +581,11 @@ impl<T> Field<T> {
 }
 
 pub mod leptos;
-pub use leptos::{new, store, ActionBody, ActionFuture, ActionRunner, Store, Transaction};
-pub use liminal_macros::{routine, Liminal};
+pub use leptos::{
+    new, store, ActionBody, ActionFuture, ActionRunner, SharedActionRunner, Store, Transaction,
+};
+pub use liminal_macros::{item, routine, Store};
+pub use send_wrapper::SendWrapper;
 
 #[derive(Debug)]
 pub struct State<T> {

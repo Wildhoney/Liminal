@@ -3,11 +3,13 @@
 use crate::{Field, LiminalModel, ProcessId, State};
 use ::leptos::prelude::*;
 use std::sync::Arc;
+use std::{cell::RefCell, rc::Rc};
 use std::{future::Future, pin::Pin};
 
 pub type ActionFuture = Pin<Box<dyn Future<Output = ()> + 'static>>;
-pub type ActionBody<T> = Box<dyn FnMut(Store<T>, ()) -> ActionFuture>;
-pub type ActionRunner = Box<dyn FnMut(::leptos::ev::MouseEvent)>;
+pub type ActionBody<T> = Box<dyn FnMut(Store<T>, String) -> ActionFuture>;
+pub type ActionRunner = Box<dyn FnMut(String)>;
+pub type SharedActionRunner = Arc<send_wrapper::SendWrapper<Rc<RefCell<ActionRunner>>>>;
 
 #[derive(Clone)]
 pub struct FieldSignals<T> {
@@ -59,7 +61,7 @@ where
     }
 
     /// Attach an async callback to this store without requiring a cloned handle.
-    pub fn action(&self, action: ActionBody<T>) -> impl FnMut(()) -> ActionFuture {
+    pub fn action(&self, action: ActionBody<T>) -> impl FnMut(String) -> ActionFuture {
         let mut action = action;
         let store = *self;
         move |argument| action(store, argument)
@@ -116,23 +118,14 @@ where
         self.produce_with_refresh(crate::Op::Update(()), mutate, false)
     }
 
-    pub fn produce_for_without_refresh<F>(
-        &self,
-        process: ProcessId,
-        mutate: F,
-    ) -> Transaction<T>
+    pub fn produce_for_without_refresh<F>(&self, process: ProcessId, mutate: F) -> Transaction<T>
     where
         F: FnOnce(&mut T::Draft),
     {
         self.produce_for_with_refresh(process, crate::Op::Update(()), mutate, false)
     }
 
-    fn produce_with_refresh<F>(
-        &self,
-        op: crate::Op<()>,
-        mutate: F,
-        refresh: bool,
-    ) -> Transaction<T>
+    fn produce_with_refresh<F>(&self, op: crate::Op<()>, mutate: F, refresh: bool) -> Transaction<T>
     where
         T: LiminalModel,
         F: FnOnce(&mut T::Draft),
@@ -165,7 +158,7 @@ where
             self.refresh();
         }
         Transaction {
-            store: self.clone(),
+            store: *self,
             process,
             pending,
         }
@@ -176,12 +169,7 @@ where
         let mut committed = false;
         for transaction in transactions {
             if transaction.pending {
-                committed |= self
-                    .state
-                    .get()
-                    .model
-                    .commit(transaction.process)
-                    .is_some();
+                committed |= self.state.get().model.commit(transaction.process).is_some();
             }
         }
         self.latest.set(None);
@@ -284,8 +272,8 @@ where
     let model = store.model();
     let action = move |mut body: ActionBody<T>| {
         let store = store;
-        Box::new(move |_| {
-            ::leptos::task::spawn_local(body(store, ()));
+        Box::new(move |argument| {
+            ::leptos::task::spawn_local(body(store, argument));
         }) as ActionRunner
     };
     (model, action)
@@ -298,17 +286,38 @@ where
     create_store(initial)
 }
 
+pub fn use_field<T>(field: Arc<Field<T>>) -> FieldSignals<T>
+where
+    T: Clone + Send + Sync + 'static,
+{
+    let (committed, set_committed) = signal(field.get());
+    let (draft, set_draft) = signal(field.draft());
+    let (pending, set_pending) = signal(field.pending());
+    let refresh = Callback::new(move |_| {
+        set_committed.set(field.get());
+        set_draft.set(field.draft());
+        set_pending.set(field.pending());
+    });
+
+    FieldSignals {
+        committed,
+        draft,
+        pending,
+        refresh,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::{Liminal, Op};
-    use crate::view::routine;
     use super::create_store as new;
+    use crate::view::routine;
+    use crate::{Op, Store};
     use ::leptos::prelude::Owner;
     use std::future::Future;
     use std::pin::Pin;
     use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
 
-    #[derive(Clone, PartialEq, Liminal)]
+    #[derive(Clone, PartialEq, Store)]
     struct Model {
         count: i64,
         name: String,
@@ -358,33 +367,12 @@ mod tests {
             model.date = Some("settled".into());
         });
 
-        block_on(action(()));
+        block_on(action(String::new()));
 
         assert_eq!(store.refresh_count(), 2);
         assert_eq!(store.draft().count, 2);
         assert_eq!(store.draft().name, "Miso!!");
         assert_eq!(store.draft().date, Some("settled".into()));
         assert_eq!(view.count.get(), 2);
-    }
-}
-
-pub fn use_field<T>(field: Arc<Field<T>>) -> FieldSignals<T>
-where
-    T: Clone + Send + Sync + 'static,
-{
-    let (committed, set_committed) = signal(field.get());
-    let (draft, set_draft) = signal(field.draft());
-    let (pending, set_pending) = signal(field.pending());
-    let refresh = Callback::new(move |_| {
-        set_committed.set(field.get());
-        set_draft.set(field.draft());
-        set_pending.set(field.pending());
-    });
-
-    FieldSignals {
-        committed,
-        draft,
-        pending,
-        refresh,
     }
 }
