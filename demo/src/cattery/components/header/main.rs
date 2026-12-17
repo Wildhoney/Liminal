@@ -4,6 +4,7 @@ use leptos::prelude::*;
 pub fn Header(
     logo: &'static str,
     favourited: Signal<usize>,
+    render_count: Signal<usize>,
     on_add: Callback<()>,
     on_new: Callback<()>,
 ) -> impl IntoView {
@@ -18,6 +19,8 @@ pub fn Header(
                 <div class="actions">
                     <span class="favourited-count">
                         {move || format!("Favourited: {}", favourited.get())}
+                        <span class="metadata-separator" aria-hidden="true">" · "</span>
+                        {move || format!("Renders: {}", render_count.get())}
                     </span>
                     <button on:click=move |_| on_add.run(())>
                         <span class="button-icon" aria-hidden="true">"＋"</span>

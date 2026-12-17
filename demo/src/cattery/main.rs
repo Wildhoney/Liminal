@@ -24,6 +24,11 @@ pub fn App() -> impl IntoView {
         .iter()
         .filter(|cat| cat.preferences.favourite)
         .count()));
+    let (render_count, set_render_count) = signal(0_usize);
+    Effect::new(move |_| {
+        let _ = view::read!(model.cats)();
+        set_render_count.update(|count| *count += 1);
+    });
     let (ascending, set_ascending) = signal(true);
     let sort_name = move |_| {
         let next = ascending.get_untracked();
@@ -36,6 +41,7 @@ pub fn App() -> impl IntoView {
             <Header
                 logo=placeholders.logo
                 favourited
+                render_count=render_count.into()
                 on_add=actions.add
                 on_new=actions.new
             />
