@@ -355,7 +355,7 @@ impl<T> DraftField<T> {
 impl<T: LiminalItem> DraftField<Vec<T>> {
     /// Appends an item while preserving its hidden operation marker.
     ///
-    /// A marked item (for example `op::adding!(item)`) keeps the
+    /// A marked item (for example `op::add!(item)`) keeps the
     /// collection draft optimistic without requiring a clone-and-assign cycle.
     pub fn push(&mut self, value: T) {
         self.pending |= value.is_pending();
