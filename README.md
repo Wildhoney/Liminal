@@ -1,8 +1,13 @@
-<p align="center">
-  <img src="media/liminal-state-layers.png" alt="Liminal hummingbird logo representing overlapping pending states" width="180">
-</p>
-
-<h1 align="center">Liminal</h1>
+<table align="center">
+  <tr>
+    <td valign="middle">
+      <img src="media/liminal-state-layers.png" alt="Liminal hummingbird logo representing overlapping pending states" width="180">
+    </td>
+    <td valign="middle">
+      <h1>Liminal</h1>
+    </td>
+  </tr>
+</table>
 
 <p align="center"><small>Reactive Rust state with transactional intent.<br>One reality. Many intentions.</small></p>
 
