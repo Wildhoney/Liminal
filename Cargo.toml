@@ -8,13 +8,13 @@ repository = "https://github.com/Wildhoney/Liminal"
 readme = "README.md"
 
 [workspace]
-members = ["liminal-macros", "demo"]
+members = ["macros", "example"]
 
 [dependencies]
 indexmap = "2.7"
 js-sys = "0.3"
 leptos = { version = "0.7", features = ["csr"] }
-liminal-macros = { path = "liminal-macros" }
+liminal-macros = { path = "macros" }
 send_wrapper = "0.6"
 
 [dev-dependencies]

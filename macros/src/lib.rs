@@ -209,6 +209,7 @@ fn expand(input: TokenStream) -> TokenStream {
 }
 
 #[proc_macro]
+/// Expands a segmented asynchronous Liminal action.
 pub fn routine(input: TokenStream) -> TokenStream {
     expand(input)
 }
@@ -238,6 +239,7 @@ impl syn::parse::Parse for RoutineInput {
 }
 
 #[proc_macro_derive(Store)]
+/// Derives the reactive view and draft machinery for a model struct.
 pub fn derive_store(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let name = input.ident;
@@ -342,6 +344,7 @@ pub fn derive_store(input: TokenStream) -> TokenStream {
 }
 
 #[proc_macro_attribute]
+/// Adds hidden operation metadata and item helpers to a collection entity.
 pub fn entity(_attr: TokenStream, input: TokenStream) -> TokenStream {
     let mut item = parse_macro_input!(input as ItemStruct);
     let name = item.ident.clone();
@@ -400,6 +403,7 @@ pub fn entity(_attr: TokenStream, input: TokenStream) -> TokenStream {
 
 /// Backwards-compatible name for `#[liminal::entity]`.
 #[proc_macro_attribute]
+/// Backwards-compatible alias for [`entity`].
 pub fn item(attr: TokenStream, input: TokenStream) -> TokenStream {
     entity(attr, input)
 }

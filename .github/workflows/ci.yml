@@ -28,7 +28,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check --manifest-path demo/Cargo.toml --target wasm32-unknown-unknown
+      - run: cargo check --manifest-path example/Cargo.toml --target wasm32-unknown-unknown
 
   e2e:
     runs-on: ubuntu-latest
@@ -43,10 +43,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+          cache: pnpm
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
       - if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:

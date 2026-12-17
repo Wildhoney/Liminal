@@ -55,7 +55,7 @@ pub struct Placeholders {
 impl Placeholders {
     pub const fn new() -> Self {
         Self {
-            logo: "assets/liminal-cats.png",
+            logo: "assets/cattery.png",
             empty: "assets/cat-placeholder.svg",
         }
     }

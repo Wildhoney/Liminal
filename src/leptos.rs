@@ -6,17 +6,26 @@ use std::sync::Arc;
 use std::{cell::RefCell, rc::Rc};
 use std::{future::Future, pin::Pin};
 
+/// The future returned by a Liminal action.
 pub type ActionFuture = Pin<Box<dyn Future<Output = ()> + 'static>>;
+/// The closure body supplied to a store action.
 pub type ActionBody<T> = Box<dyn FnMut(Store<T>, String) -> ActionFuture>;
+/// A callable action runner receiving its string argument.
 pub type ActionRunner = Box<dyn FnMut(String)>;
+/// A factory that turns an action body into a runner.
 pub type ActionFactory<T> = Box<dyn FnMut(ActionBody<T>) -> ActionRunner>;
+/// A runner that can be shared by Leptos callbacks and spawned tasks.
 pub type SharedActionRunner = Arc<send_wrapper::SendWrapper<Rc<RefCell<ActionRunner>>>>;
 
 #[derive(Clone)]
 pub struct FieldSignals<T> {
+    /// The committed value signal.
     pub committed: ReadSignal<T>,
+    /// The latest pending value signal.
     pub draft: ReadSignal<T>,
+    /// Whether any annotation is pending.
     pub pending: ReadSignal<bool>,
+    /// Refreshes all three signals from the underlying field.
     pub refresh: Callback<()>,
 }
 
@@ -44,14 +53,17 @@ impl<T> Store<T>
 where
     T: LiminalModel,
 {
+    /// Returns the reactive model view used by `view!`.
     pub fn model(&self) -> T::View {
         self.view_signal.get()
     }
 
+    /// Returns the latest pending model snapshot.
     pub fn draft(&self) -> T {
         self.draft_signal.get()
     }
 
+    /// Returns whether any model annotation is pending.
     pub fn pending(&self) -> bool {
         self.pending_signal.get()
     }
@@ -68,18 +80,22 @@ where
         move |argument| action(store, argument)
     }
 
+    /// Returns the writable signal containing committed model state.
     pub fn committed_signal(&self) -> RwSignal<T> {
         self.committed_signal
     }
 
+    /// Returns the writable signal containing the latest draft.
     pub fn draft_signal(&self) -> RwSignal<T> {
         self.draft_signal
     }
 
+    /// Returns the writable signal indicating pending annotations.
     pub fn pending_signal(&self) -> RwSignal<bool> {
         self.pending_signal
     }
 
+    /// Applies a synchronous mutation and refreshes reactive subscribers.
     pub fn produce<F>(&self, mutate: F) -> Transaction<T>
     where
         T: LiminalModel,
@@ -88,10 +104,12 @@ where
         self.produce_with_refresh(crate::Op::Update(()), mutate, true)
     }
 
+    /// Allocates a process identity for overlapping work.
     pub fn process(&self) -> ProcessId {
         self.state.get().process()
     }
 
+    /// Applies a mutation under an existing process identity.
     pub fn produce_for<F>(&self, process: ProcessId, mutate: F) -> Transaction<T>
     where
         F: FnOnce(&mut T::Draft),
@@ -99,6 +117,7 @@ where
         self.produce_for_with_refresh(process, crate::Op::Update(()), mutate, true)
     }
 
+    /// Applies a mutation with an explicit operation kind.
     pub fn produce_with<F>(&self, op: crate::Op<()>, mutate: F) -> Transaction<T>
     where
         T: LiminalModel,
@@ -119,6 +138,7 @@ where
         self.produce_with_refresh(crate::Op::Update(()), mutate, false)
     }
 
+    /// Applies a process mutation without notifying subscribers immediately.
     pub fn produce_for_without_refresh<F>(&self, process: ProcessId, mutate: F) -> Transaction<T>
     where
         F: FnOnce(&mut T::Draft),
@@ -167,6 +187,7 @@ where
     }
 
     /// Commits an action's transactions and notifies subscribers once.
+    /// Resolves a group of transactions and refreshes subscribers once.
     pub fn commit_transactions(&self, transactions: Vec<Transaction<T>>) {
         let had_transactions = !transactions.is_empty();
         let mut processes = Vec::new();
@@ -213,6 +234,7 @@ where
         result
     }
 
+    /// Commits the latest pending process and refreshes the signals.
     pub fn settle(&self) -> Option<T> {
         let process = self.latest.get()?;
         self.latest.set(None);
@@ -221,6 +243,7 @@ where
         result
     }
 
+    /// Recomputes committed, draft, pending, and model-view signals.
     pub fn refresh(&self) {
         #[cfg(test)]
         self.refresh_count.update(|count| *count += 1);
@@ -253,6 +276,7 @@ impl<T> Transaction<T>
 where
     T: LiminalModel,
 {
+    /// Commits this transaction if it created a pending annotation.
     pub fn commit(self) -> Option<T> {
         if self.pending {
             self.store.commit_process(self.process)
@@ -261,6 +285,7 @@ where
         }
     }
 
+    /// Removes this transaction's annotation without committing it.
     pub fn rollback(self) -> bool {
         self.store.rollback_process(self.process)
     }
@@ -287,6 +312,7 @@ where
     }
 }
 
+/// Creates a reactive model view and action factory for a Leptos component.
 pub fn store<T>(initial: T) -> (T::View, ActionFactory<T>)
 where
     T: LiminalModel,
@@ -302,6 +328,7 @@ where
     (model, action)
 }
 
+/// Creates the lower-level signal-backed store API.
 pub fn new<T>(initial: T) -> Store<T>
 where
     T: LiminalModel,
@@ -309,6 +336,7 @@ where
     create_store(initial)
 }
 
+/// Adapts a thread-safe field into independently readable Leptos signals.
 pub fn use_field<T>(field: Arc<Field<T>>) -> FieldSignals<T>
 where
     T: Clone + Send + Sync + 'static,

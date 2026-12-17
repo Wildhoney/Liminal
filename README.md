@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/liminal-state-layers.png" alt="Liminal hummingbird logo" width="360">
+  <img src="media/hummingbird-layers.png" alt="Liminal hummingbird logo" width="360">
 </p>
 
 <p align="center"><small>Reactive Rust state for overlapping optimistic updates.</small></p>
@@ -16,7 +16,7 @@ js-sys = "0.3"
 ```rust
 use gloo_timers::future::sleep;
 use leptos::prelude::*;
-use liminal::{op, store, view, Op, Store};
+use liminal::{op, store, view, Store};
 use std::time::Duration;
 
 #[derive(Clone, PartialEq, Store)]
@@ -37,7 +37,7 @@ fn App() -> impl IntoView {
     });
 
     let increment = action(view::routine! {
-        model.count += Op::Update(1);
+        model.count += op::update!(1);
         model.date = Some(now());
 
         sleep(Duration::from_secs(10)).await;
@@ -47,7 +47,7 @@ fn App() -> impl IntoView {
     });
 
     let decrement = action(view::routine! {
-        model.count -= Op::Update(1);
+        model.count -= op::update!(1);
         model.date = Some(now());
 
         sleep(Duration::from_secs(10)).await;
@@ -81,11 +81,12 @@ fn App() -> impl IntoView {
 }
 ```
 
-`store` returns the reactive model view and an action factory. `routine!` receives the current model for each segment, so updates after an `await` do not reuse a stale snapshot. `Op::Update(value)` is optimistic; a normal assignment or update changes the committed model.
+`store` returns the reactive model view and an action factory. `routine!` receives the current model for each segment, so updates after an `await` do not reuse a stale snapshot. `op::update!(value)` is optimistic; a normal assignment or update changes the committed model.
 
 ## Item operations
 
-Use `#[liminal::entity]` for collection entities that need optimistic operation markers:
+Use `#[derive(Store)]` for every model you want to use with the reactive store. Use
+`#[liminal::entity]` for collection members that need their own optimistic operation markers:
 
 ```rust
 #[liminal::entity]
@@ -120,31 +121,15 @@ Markers are useful for optimistic placeholders, disabled controls, and transitio
 
 Pending annotations are ordered by their latest write. `.draft()` returns the newest pending value and falls back to the committed value when no annotations remain. Resolving the newest annotation reveals the previous pending value rather than discarding it.
 
-For a lower-level store, use `liminal::new`:
-
-```rust
-let store = liminal::new(Model {
-    count: 0,
-    date: None,
-});
-
-store.produce(|model| {
-    model.count += 1;
-});
-
-store.draft();
-store.settle();
-```
-
 ## Development
 
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo test --workspace
-cargo check --manifest-path demo/Cargo.toml --target wasm32-unknown-unknown
+cargo check --manifest-path example/Cargo.toml --target wasm32-unknown-unknown
 ```
 
-The Leptos demo lives in `demo/` and uses the Cattery example to demonstrate optimistic additions, API resolution, and removal transitions.
+The Leptos example lives in `example/` and uses the Cattery example to demonstrate optimistic additions, API resolution, and removal transitions.
 
 The Cattery name column has an icon-only sort control that toggles ascending and descending order while preserving the table layout.
 

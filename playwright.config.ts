@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
-  testDir: "./tests/e2e",
+  testDir: "./tests",
   timeout: 30_000,
   expect: { timeout: 5_000 },
   fullyParallel: true,
@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: {
     command:
       "PATH=\"$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH\" trunk build --dist dist && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist",
-    cwd: "demo",
+    cwd: "example",
     url: "http://127.0.0.1:8080",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

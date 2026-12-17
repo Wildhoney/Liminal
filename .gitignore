@@ -1,6 +1,8 @@
 /target
 /demo/dist
+/example/dist
 /node_modules
+/pnpm-store
 /test-results
 /playwright-report
 

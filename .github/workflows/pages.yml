@@ -35,9 +35,9 @@ jobs:
       - name: Install Trunk
         run: cargo install trunk --locked
       - run: trunk build --release --public-url /Liminal/
-        working-directory: demo
+        working-directory: example
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: demo/dist
+          path: example/dist
       - id: deployment
         uses: actions/deploy-pages@v4

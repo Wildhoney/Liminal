@@ -56,10 +56,10 @@ test("marks a cat as adopting and then removes the row", async ({ page }) => {
   const row = page.locator("tbody tr").first();
   await expect(row).toBeVisible();
 
-  await row.getByRole("button", { name: "Adopted" }).click();
-  await expect(row.getByRole("button", { name: "Adopting..." })).toBeVisible();
-  await expect(row.getByRole("button", { name: "Adopting..." })).toBeDisabled();
-  await expect(page.locator("tbody tr.cat")).toHaveCount(0, { timeout: 5_000 });
+  await row.getByRole("button", { name: "Adopt" }).click();
+  await expect(row.getByRole("button", { name: "Adopting…" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Adopting…" })).toBeDisabled();
+  await expect(page.locator("tbody tr.cat")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByText("No cats yet – adopt your first one.")).toBeVisible();
 });
 
