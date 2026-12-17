@@ -35,7 +35,7 @@ pub fn App() -> impl IntoView {
 
     view! {
         <main>
-            <Header logo=placeholders.image on_add on_new />
+            <Header logo=placeholders.logo on_add on_new />
 
             <section class="cats">
                 <table>

@@ -61,6 +61,9 @@ macro_rules! pending {
 
 #[macro_export]
 macro_rules! set_pending {
+    ($model:ident.$field:ident, $item:ident, |$existing:ident| $predicate:expr) => {
+        $model.$field.mark_where($crate::Op::Update(()), |$existing| $predicate)
+    };
     ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
         $crate::LiminalItem::with_operation(
             $ty {
@@ -108,6 +111,9 @@ macro_rules! updating {
 
 #[macro_export]
 macro_rules! set_updating {
+    ($model:ident.$field:ident, $item:ident, |$existing:ident| $predicate:expr) => {
+        $model.$field.mark_where($crate::Op::Update(()), |$existing| $predicate)
+    };
     ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
         $crate::LiminalItem::with_operation(
             $ty {
@@ -141,6 +147,15 @@ macro_rules! adding {
 
 #[macro_export]
 macro_rules! set_adding {
+    ($model:ident.$field:ident, $ty:ident { $( $member:ident $( : $value:expr )? ),* $(,)? }) => {
+        $model.$field.add($crate::LiminalItem::with_operation(
+            $ty {
+                $( $member $( : $value )? ),*,
+                __liminal_operations: $crate::OperationSet::new(),
+            },
+            $crate::Op::Adding(()),
+        ));
+    };
     ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
         $crate::LiminalItem::with_operation(
             $ty {
@@ -166,6 +181,9 @@ macro_rules! removing {
 
 #[macro_export]
 macro_rules! set_removing {
+    ($model:ident.$field:ident, $item:ident, |$existing:ident| $predicate:expr) => {
+        $model.$field.mark_where($crate::Op::Removing, |$existing| $predicate)
+    };
     ($ty:ident { $( $field:ident $( : $value:expr )? ),* $(,)? }) => {
         $crate::LiminalItem::with_operation(
             $ty {
@@ -326,8 +344,38 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
         self.push(value);
     }
 
-    pub fn remove(&mut self, index: usize) -> T {
-        self.value.remove(index)
+    pub fn update_where<F>(&mut self, value: T, predicate: F)
+    where
+        F: FnMut(&T) -> bool,
+    {
+        if let Some(position) = self.value.iter().position(predicate) {
+            self.pending = value.is_pending();
+            self.value[position] = value;
+        }
+    }
+
+    pub fn mark_where<F>(&mut self, operation: Op, predicate: F)
+    where
+        F: FnMut(&T) -> bool,
+    {
+        if let Some(position) = self.value.iter().position(predicate) {
+            self.value[position] = self.value[position].clone().with_operation(operation);
+            self.pending = true;
+        }
+    }
+
+    pub fn remove(&mut self, item: T) -> Option<T> {
+        let position = self
+            .value
+            .iter()
+            .position(|current| current.same_item(&item))?;
+        if item.has_operation(Op::Removing) {
+            self.pending = true;
+            self.value[position] = item;
+            None
+        } else {
+            Some(self.value.remove(position))
+        }
     }
 }
 
@@ -340,9 +388,14 @@ pub struct OperationSet {
     values: Vec<Op>,
 }
 
-pub trait LiminalItem: Sized {
+pub trait LiminalItem: Sized + Clone + PartialEq {
     fn with_operation(self, operation: Op) -> Self;
     fn has_operation(&self, operation: Op) -> bool;
+    fn without_operations(self) -> Self;
+
+    fn same_item(&self, other: &Self) -> bool {
+        self.clone().without_operations() == other.clone().without_operations()
+    }
 
     fn is_pending(&self) -> bool {
         self.has_operation(Op::Update(()))

@@ -59,7 +59,8 @@ test("marks a cat as adopting and then removes the row", async ({ page }) => {
   await row.getByRole("button", { name: "Adopted" }).click();
   await expect(row.getByRole("button", { name: "Adopting..." })).toBeVisible();
   await expect(row.getByRole("button", { name: "Adopting..." })).toBeDisabled();
-  await expect(page.locator("tbody tr")).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.locator("tbody tr.cat")).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.getByText("No cats yet – adopt your first one.")).toBeVisible();
 });
 
 test("new cattery clears the current rows", async ({ page }) => {

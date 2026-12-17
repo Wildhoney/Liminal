@@ -15,15 +15,15 @@ pub struct Model {
 
 #[derive(Clone, Copy)]
 pub struct Placeholders {
-    pub image: &'static str,
-    pub placeholder: &'static str,
+    pub logo: &'static str,
+    pub empty: &'static str,
 }
 
 impl Placeholders {
     pub const fn new() -> Self {
         Self {
-            image: "assets/liminal-cats.png",
-            placeholder: "assets/cat-placeholder.svg",
+            logo: "assets/liminal-cats.png",
+            empty: "assets/cat-placeholder.svg",
         }
     }
 }
@@ -70,5 +70,20 @@ mod tests {
         assert_eq!(cats.get().len(), 1);
         let item = cats.get().first().unwrap().clone();
         assert!(op::is::adding!(item));
+    }
+
+    #[test]
+    fn remove_marks_before_settlement_and_physically_removes_unmarked_items() {
+        let mut cats = DraftField::new(Vec::new());
+        let item = cat();
+        cats.add(item.clone());
+
+        assert!(cats.remove(op::set::removing!(item.clone())).is_none());
+        assert!(cats.is_pending());
+        let marked = cats.get().first().unwrap().clone();
+        assert!(op::is::removing!(marked));
+
+        assert!(cats.remove(item).is_some());
+        assert!(cats.get().is_empty());
     }
 }

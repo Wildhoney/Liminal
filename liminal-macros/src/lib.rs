@@ -9,6 +9,23 @@ struct ModelAssignmentRewriter;
 
 impl VisitMut for ModelAssignmentRewriter {
     fn visit_expr_mut(&mut self, expression: &mut Expr) {
+        if let Expr::MethodCall(call) = expression {
+            if call.method == "update" && call.args.len() == 2 {
+                if let Expr::Field(field) = &*call.receiver {
+                    if let Expr::Path(base) = &*field.base {
+                        if base.path.is_ident("model") {
+                            let member = field.member.clone();
+                            let value = call.args.first().cloned().unwrap();
+                            let predicate = call.args.iter().nth(1).cloned().unwrap();
+                            *expression = parse_quote! {
+                                model.#member.update_where(#value, #predicate)
+                            };
+                            return;
+                        }
+                    }
+                }
+            }
+        }
         if let Expr::Macro(expression_macro) = expression {
             if expression_macro
                 .mac
@@ -326,6 +343,10 @@ pub fn item(_attr: TokenStream, input: TokenStream) -> TokenStream {
             }
             fn has_operation(&self, operation: ::liminal::Op) -> bool {
                 self.__liminal_operations.contains(operation)
+            }
+            fn without_operations(mut self) -> Self {
+                self.__liminal_operations = ::liminal::OperationSet::new();
+                self
             }
         }
     }

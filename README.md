@@ -85,10 +85,41 @@ The Leptos store is the primary API. `store(...)` returns a reactive model view 
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo check --example cats
+cargo check --manifest-path demo/Cargo.toml --target wasm32-unknown-unknown
+npx playwright test
 ```
 
-The cats model is a normal Rust struct. Clicking **Add Pip** calls `produce!` and adds the new item as a pending annotation; the button is disabled while that annotation is pending. **Settle annotation** commits it and re-enables the action. The cats example uses the lower-level compatibility API; new Leptos code should prefer `store(...)` and `routine!`.
+### Item operation markers
+
+Use `#[liminal::item]` for values that need optimistic item-level state. The macro adds a hidden operation set to the generated type; callers continue to work with the declared fields as ordinary Rust values:
+
+```rust
+#[liminal::item]
+#[derive(Clone, PartialEq)]
+struct Cat {
+    id: String,
+    name: String,
+}
+
+let mut cats = view::read!(model.cats).to_vec();
+cats.push(op::set::adding!(Cat {
+    id: view::id!(),
+    name: "—".into(),
+}));
+model.cats = cats;
+```
+
+Read markers with `op::is` and set them with `op::set`:
+
+```rust
+let pending = op::is::pending!(cat);
+let removing = op::is::removing!(cat);
+let cat = op::set::removing!(cat);
+```
+
+Markers can be combined without changing the item's business fields. They are intended for optimistic placeholders, disabled controls, and transition labels while the underlying action is in flight.
+
+The cattery demo uses this API for optimistic placeholders and adoption transitions. Run it with `trunk serve` from `demo/`, or run the Playwright suite from the repository root for the browser regression coverage.
 
 `produce!` always creates its draft when it is called. Do not read a value before an `await` and assign that snapshot later; mutate the current draft instead:
 
@@ -102,7 +133,10 @@ That block observes every update that settled during the sleep. The macro cannot
 ```rust
 let store = liminal::new(Model { cats: vec![] });
 store.produce(|model| {
-    model.cats.push(Cat { name: "Pip" });
+    model.cats.push(op::set::adding!(Cat::new(
+        liminal::id!(),
+        "Pip".into(),
+    )));
 });
 
 store.draft();        // latest pending snapshot

@@ -19,36 +19,25 @@ pub fn create(
 ) -> Actions {
     let add = action(view::routine! {
         let id = view::id!();
-        model.cats.add(op::set::adding!(Cat {
+
+        op::set::adding!(model.cats, Cat {
             id: id.clone(),
             name: "—".into(),
-            image: placeholders.placeholder.into(),
-        }));
+            image: placeholders.empty.into(),
+        });
 
-        let result = get_cat(id.clone()).await;
-        let mut cats = view::read!(model.cats).to_vec();
-        if let Ok(cat) = result {
-            if let Some(existing) = cats.iter_mut().find(|existing| existing.id == id) {
-                *existing = cat;
-            }
+        if let Ok(cat) = get_cat(id.clone()).await {
+            model.cats.update(cat, |existing| existing.id == id);
         }
-        model.cats = cats;
     });
 
     let adopt = action(view::routine! { |id| {
-        let cats = view::read!(model.cats)
-            .to_vec()
-            .into_iter()
-            .map(|cat| if cat.id == id { op::set::removing!(cat) } else { cat })
-            .collect::<Vec<Cat>>();
-        model.cats = cats;
+        op::set::removing!(model.cats, cat, |existing| existing.id == id);
 
         sleep(Duration::from_millis(500 + (js_sys::Math::random() * 2_000.0) as u64)).await;
-        model.cats = view::read!(model.cats)
-            .to_vec()
-            .into_iter()
-            .filter(|cat| cat.id != id)
-            .collect::<Vec<Cat>>();
+        if let Some(cat) = view::read!(model.cats).into_iter().find(|cat| cat.id == id) {
+            model.cats.remove(cat);
+        }
     } });
 
     let new = action(view::routine! {
