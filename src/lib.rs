@@ -243,9 +243,9 @@ macro_rules! sorting {
 
 pub mod op {
     pub use crate::{
-        adding as add, moving as r#move, pending, removing as remove, replacing as replace,
-        set_adding as adding, set_pending as pending_set, set_removing as removing,
-        set_updating as updating, sorting as sort, updating as update,
+        adding, moving, pending, removing, replacing, set_adding as add,
+        set_pending as pending_set, set_removing as remove, set_updating as update, sorting,
+        updating,
     };
 
     pub mod is {

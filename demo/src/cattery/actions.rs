@@ -18,7 +18,7 @@ pub fn create(mut action: ActionFactory<Model>) -> Actions {
     let add = view::action!(view::shared!(action(view::routine! {
         let id = view::id!();
 
-        model.cats.insert(op::adding!(Cat::empty(id.clone())));
+        model.cats.insert(op::add!(Cat::empty(id.clone())));
 
         let result = fetch_cat(id.clone()).await;
         if let Ok(cat) = result {
@@ -40,7 +40,7 @@ pub fn create(mut action: ActionFactory<Model>) -> Actions {
             .find(|cat| cat.id == id)
             .cloned()
         {
-            model.cats.remove(op::removing!(cat));
+            model.cats.remove(op::remove!(cat));
         }
 
         sleep(Duration::from_millis(500 + (js_sys::Math::random() * 2_000.0) as u64)).await;

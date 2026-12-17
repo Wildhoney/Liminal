@@ -7,7 +7,7 @@ use crate::cattery::model::Cat;
 pub fn CatRow(cat: Cat, on_adopt: Callback<String>) -> impl IntoView {
     let id = cat.id.clone();
     let pending = op::pending!(cat);
-    let removing = op::remove!(cat);
+    let removing = op::removing!(cat);
 
     view! {
         <tr class="cat">

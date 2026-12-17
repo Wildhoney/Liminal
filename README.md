@@ -4,14 +4,13 @@
 
 <p align="center"><small>Reactive Rust state for overlapping optimistic updates.</small></p>
 
-Liminal keeps committed state and pending intent side by side. A `routine!` is split at each `await`, and every synchronous segment is applied as one atomic refresh.
-
 ## Getting started
 
 ```toml
 [dependencies]
 liminal = "0.1"
 leptos = { version = "0.7", features = ["csr"] }
+js-sys = "0.3"
 ```
 
 ```rust
@@ -26,6 +25,10 @@ struct Model {
     date: Option<String>,
 }
 
+fn now() -> String {
+    js_sys::Date::new_0().to_iso_string().into()
+}
+
 #[component]
 fn App() -> impl IntoView {
     let (model, mut action) = store(Model {
@@ -35,22 +38,22 @@ fn App() -> impl IntoView {
 
     let increment = action(view::routine! {
         model.count += Op::Update(1);
-        model.date = Some("pending".into());
+        model.date = Some(now());
 
         sleep(Duration::from_secs(10)).await;
 
         model.count += 1;
-        model.date = Some("settled".into());
+        model.date = Some(now());
     });
 
     let decrement = action(view::routine! {
         model.count -= Op::Update(1);
-        model.date = Some("pending".into());
+        model.date = Some(now());
 
         sleep(Duration::from_secs(10)).await;
 
         model.count -= 1;
-        model.date = Some("settled".into());
+        model.date = Some(now());
     });
 
     Effect::new(move |_| {
@@ -60,18 +63,18 @@ fn App() -> impl IntoView {
     });
 
     view! {
-        <button on:click=decrement disabled=op::update!(model.count)>
+        <button on:click=decrement disabled=op::updating!(model.count)>
             "-"
         </button>
 
         <p>
             {view::read!(model.count)}
-            {view::is!(op::update!(model.count), <span>" pending"</span>)}
+            {view::is!(op::updating!(model.count), <span>" pending"</span>)}
         </p>
 
         {view::is!(model.date.is_some(), <p>"Date: " {view::read!(model.date.unwrap_or_default())}</p>)}
 
-        <button on:click=increment disabled=op::update!(model.count)>
+        <button on:click=increment disabled=op::updating!(model.count)>
             "+"
         </button>
     }
@@ -92,7 +95,7 @@ struct Cat {
     name: String,
 }
 
-model.cats.insert(op::adding!(Cat {
+model.cats.insert(op::add!(Cat {
     id: liminal::id!(),
     name: "—".into(),
 }));
@@ -101,14 +104,14 @@ model.cats.insert(op::adding!(Cat {
 The flattened operation macros distinguish setting a marker from reading it:
 
 ```rust
-op::adding!(cat); // mark an item as being added
-op::add!(cat);    // check the adding marker
+op::add!(cat);    // mark an item as being added
+op::adding!(cat); // check the adding marker
 
-op::removing!(cat);
 op::remove!(cat);
+op::removing!(cat);
 
-op::updating!(value);
 op::update!(value);
+op::updating!(value);
 ```
 
 Markers are useful for optimistic placeholders, disabled controls, and transition labels. The older `op::set::*` and `op::is::*` namespaces remain available for compatibility.

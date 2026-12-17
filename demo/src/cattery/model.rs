@@ -72,41 +72,41 @@ mod tests {
     #[test]
     fn item_markers_are_hidden_from_the_model_shape() {
         let pending = op::pending_set!(cat());
-        let adding = op::adding!(cat());
-        let removing = op::removing!(cat());
+        let adding = op::add!(cat());
+        let removing = op::remove!(cat());
 
         assert!(op::pending!(pending));
-        assert!(op::add!(adding));
-        assert!(op::remove!(removing));
+        assert!(op::adding!(adding));
+        assert!(op::removing!(removing));
         assert!(!op::pending!(cat()));
     }
 
     #[test]
     fn item_markers_can_be_combined_without_changing_business_fields() {
-        let marked = op::removing!(op::adding!(cat()));
+        let marked = op::remove!(op::add!(cat()));
 
         assert_eq!(marked.id, "cat-1");
         assert_eq!(marked.name, "Miso");
         assert_eq!(marked.image, "cat.jpg");
-        assert!(op::add!(marked));
-        assert!(op::remove!(marked));
+        assert!(op::adding!(marked));
+        assert!(op::removing!(marked));
     }
 
     #[test]
     fn marked_items_can_be_pushed_without_reassigning_the_collection() {
         let mut cats = DraftField::new(Vec::new());
-        cats.add(op::adding!(cat()));
+        cats.add(op::add!(cat()));
 
         assert!(cats.is_pending());
         assert_eq!(cats.get().len(), 1);
         let item = cats.get().first().unwrap().clone();
-        assert!(op::add!(item));
+        assert!(op::adding!(item));
     }
 
     #[test]
     fn index_set_insert_keeps_markers_and_replaces_by_identity() {
         let mut cats = DraftField::new(IndexSet::new());
-        cats.insert(op::adding!(cat()));
+        cats.insert(op::add!(cat()));
 
         let mut resolved = cat();
         resolved.name = "Juniper".into();
@@ -137,10 +137,10 @@ mod tests {
         let item = cat();
         cats.add(item.clone());
 
-        assert!(cats.remove(op::removing!(item.clone())).is_none());
+        assert!(cats.remove(op::remove!(item.clone())).is_none());
         assert!(cats.is_pending());
         let marked = cats.get().first().unwrap().clone();
-        assert!(op::remove!(marked));
+        assert!(op::removing!(marked));
 
         assert!(cats.remove(item).is_some());
         assert!(cats.get().is_empty());
