@@ -81,7 +81,7 @@ fn App() -> impl IntoView {
 }
 ```
 
-`store(...)` returns the reactive model view and an action factory. `routine!` receives the current model for each segment, so updates after an `await` do not reuse a stale snapshot. `Op::Update(value)` is optimistic; a normal assignment or update changes the committed model.
+`store` returns the reactive model view and an action factory. `routine!` receives the current model for each segment, so updates after an `await` do not reuse a stale snapshot. `Op::Update(value)` is optimistic; a normal assignment or update changes the committed model.
 
 ## Item operations
 
@@ -120,7 +120,7 @@ Markers are useful for optimistic placeholders, disabled controls, and transitio
 
 Pending annotations are ordered by their latest write. `.draft()` returns the newest pending value and falls back to the committed value when no annotations remain. Resolving the newest annotation reveals the previous pending value rather than discarding it.
 
-For a lower-level store, use `liminal::new(...)`:
+For a lower-level store, use `liminal::new`:
 
 ```rust
 let store = liminal::new(Model {
