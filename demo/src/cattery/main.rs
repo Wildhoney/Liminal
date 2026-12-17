@@ -19,10 +19,20 @@ pub fn App() -> impl IntoView {
         cats: indexmap::IndexSet::new(),
     });
     let actions = create(action);
+    let (ascending, set_ascending) = signal(true);
+    let sort_name = move |_| {
+        let next = ascending.get_untracked();
+        actions.sort_name.run(next);
+        set_ascending.set(!next);
+    };
 
     view! {
         <main>
-            <Header logo=placeholders.logo on_add=actions.add on_new=actions.new />
+            <Header
+                logo=placeholders.logo
+                on_add=actions.add
+                on_new=actions.new
+            />
 
             <section class="cats">
                 <table>
@@ -35,8 +45,17 @@ pub fn App() -> impl IntoView {
                     <thead>
                         <tr>
                             <th>"Cat"</th>
-                            <th>"Name"</th>
-                            <th>"Action"</th>
+                            <th>
+                                "Name "
+                                <button
+                                    class="sort-button"
+                                    aria-label="Sort by name"
+                                    on:click=sort_name
+                                >
+                                    {move || if ascending.get() { "↑" } else { "↓" }}
+                                </button>
+                            </th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>

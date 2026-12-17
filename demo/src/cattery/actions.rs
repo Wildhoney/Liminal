@@ -12,6 +12,7 @@ pub struct Actions {
     pub add: Callback<()>,
     pub adopt: Callback<String>,
     pub new: Callback<()>,
+    pub sort_name: Callback<bool>,
 }
 
 pub fn create(mut action: ActionFactory<Model>) -> Actions {
@@ -21,6 +22,7 @@ pub fn create(mut action: ActionFactory<Model>) -> Actions {
         model.cats.insert(op::add!(Cat::empty(id.clone())));
 
         let result = fetch_cat(id.clone()).await;
+        sleep(Duration::from_secs(10)).await;
         if let Ok(cat) = result {
             model.cats.update(cat, |a| a.id == id);
         } else {
@@ -44,7 +46,7 @@ pub fn create(mut action: ActionFactory<Model>) -> Actions {
                 model.cats.remove(op::remove!(cat));
             }
 
-            sleep(Duration::from_millis(500 + (js_sys::Math::random() * 2_000.0) as u64)).await;
+        sleep(Duration::from_secs(10)).await;
             if let Some(cat) = view::read!(model.cats)
                 .iter()
                 .find(|cat| cat.id == id)
@@ -60,5 +62,23 @@ pub fn create(mut action: ActionFactory<Model>) -> Actions {
         model.cats = indexmap::IndexSet::new();
     })));
 
-    Actions { add, adopt, new }
+    let sort_name = view::action!(
+        view::shared!(action(view::routine! { |ascending| {
+            let ascending = ascending == "true";
+            let mut cats = view::read!(model.cats).into_iter().collect::<Vec<_>>();
+            cats.sort_by(|left, right| {
+                let ordering = left.name.to_lowercase().cmp(&right.name.to_lowercase());
+                if ascending { ordering } else { ordering.reverse() }
+            });
+            model.cats = cats.into_iter().collect::<indexmap::IndexSet<_>>();
+        } })),
+        bool
+    );
+
+    Actions {
+        add,
+        adopt,
+        new,
+        sort_name,
+    }
 }

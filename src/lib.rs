@@ -45,7 +45,7 @@ macro_rules! action {
     ($action:expr, $argument:ty) => {{
         let action = ($action).clone();
         ::leptos::prelude::Callback::new(move |value: $argument| {
-            ((**action).borrow_mut())(value);
+            ((**action).borrow_mut())(value.to_string());
         })
     }};
 }
