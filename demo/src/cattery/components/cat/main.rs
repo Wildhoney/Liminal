@@ -18,7 +18,7 @@ pub fn CatRow(cat: Cat, on_adopt: Callback<String>) -> impl IntoView {
                     disabled=pending
                     on:click=move |_| on_adopt.run(id.clone())
                 >
-                    {if removing { "Adopting..." } else { "Adopted" }}
+                    {if removing { "Adopting…" } else { "Adopted" }}
                 </button>
             </td>
         </tr>

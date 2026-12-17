@@ -84,4 +84,5 @@ td:last-child { text-align: right; }
 }
 .cat strong { font-size: 1rem; font-weight: 400; }
 .cat button { font-size: .85rem; height: 32px; }
+.cat td:last-child button { display: inline-block; }
 .pending { color: #a56a24; font-size: .8rem; }
