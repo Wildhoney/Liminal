@@ -296,14 +296,14 @@ pub enum Op<T = ()> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DraftField<T> {
     value: T,
-    pending: bool,
+    operations: OperationSet,
 }
 
 impl<T> DraftField<T> {
     pub fn new(value: T) -> Self {
         Self {
             value,
-            pending: false,
+            operations: OperationSet::new(),
         }
     }
     pub fn into_value(self) -> T {
@@ -318,7 +318,19 @@ impl<T> DraftField<T> {
     }
 
     pub fn is_pending(&self) -> bool {
-        self.pending
+        !self.operations.is_empty()
+    }
+
+    pub fn operations(&self) -> &OperationSet {
+        &self.operations
+    }
+
+    fn mark(&mut self, operation: Op) {
+        self.operations.insert(operation);
+    }
+
+    fn clear_operations(&mut self) {
+        self.operations = OperationSet::new();
     }
 
     pub fn write(&mut self) -> &mut T {
@@ -358,7 +370,9 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
     /// A marked item (for example `op::add!(item)`) keeps the
     /// collection draft optimistic without requiring a clone-and-assign cycle.
     pub fn push(&mut self, value: T) {
-        self.pending |= value.is_pending();
+        if value.is_pending() {
+            self.mark(Op::Adding(()));
+        }
         self.value.push(value);
     }
 
@@ -371,7 +385,11 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
         F: FnMut(&T) -> bool,
     {
         if let Some(position) = self.value.iter().position(predicate) {
-            self.pending = value.is_pending();
+            if value.is_pending() {
+                self.mark(Op::Update(()));
+            } else {
+                self.clear_operations();
+            }
             self.value[position] = value;
         }
     }
@@ -382,7 +400,7 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
     {
         if let Some(position) = self.value.iter().position(predicate) {
             self.value[position] = self.value[position].clone().with_operation(operation);
-            self.pending = true;
+            self.mark(operation);
         }
     }
 
@@ -392,7 +410,7 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
             .iter()
             .position(|current| current.same_item(&item))?;
         if item.has_operation(Op::Removing) {
-            self.pending = true;
+            self.mark(Op::Removing);
             self.value[position] = item;
             None
         } else {
@@ -415,7 +433,9 @@ where
 {
     /// Inserts an item without changing the order of an existing identity.
     pub fn insert(&mut self, value: T) -> bool {
-        self.pending |= value.is_pending();
+        if value.is_pending() {
+            self.mark(Op::Adding(()));
+        }
         if let Some(position) = self.value.get_index_of(&value) {
             self.value.shift_remove_index(position);
             self.value.shift_insert(position, value);
@@ -430,7 +450,11 @@ where
         F: FnMut(&T) -> bool,
     {
         if let Some(position) = self.value.iter().position(predicate) {
-            self.pending = value.is_pending();
+            if value.is_pending() {
+                self.mark(Op::Update(()));
+            } else {
+                self.clear_operations();
+            }
             self.value.shift_remove_index(position);
             self.value.shift_insert(position, value);
         }
@@ -449,14 +473,14 @@ where
                 .with_operation(operation);
             self.value.shift_remove_index(position);
             self.value.shift_insert(position, marked);
-            self.pending = true;
+            self.mark(operation);
         }
     }
 
     pub fn remove(&mut self, item: T) -> Option<T> {
         let position = self.value.get_index_of(&item)?;
         if item.has_operation(Op::Removing) {
-            self.pending = true;
+            self.mark(Op::Removing);
             self.value.shift_remove_index(position);
             self.value.shift_insert(position, item);
             None
@@ -478,17 +502,25 @@ pub fn rebase_index_set<T>(committed: &IndexSet<T>, pending: &mut IndexSet<T>)
 where
     T: LiminalItem + Eq + std::hash::Hash,
 {
-    let committed: Vec<T> = committed.iter().cloned().collect();
-    let rebased = pending
-        .iter()
-        .map(|item| {
-            committed
-                .iter()
-                .find(|value| value.same_item(item))
-                .cloned()
-                .unwrap_or_else(|| item.clone())
-        })
-        .collect();
+    let mut rebased = IndexSet::new();
+
+    // Keep the pending operation markers, but take ordering and settled field
+    // values from the committed collection. This makes sorting visible through
+    // `.draft()` while an add/remove annotation is still outstanding.
+    for value in committed {
+        if pending.iter().any(|item| value.same_item(item)) {
+            rebased.insert(value.clone());
+        }
+    }
+
+    // Pending additions do not exist in the committed collection yet, so keep
+    // them at the end in their existing order.
+    for item in pending.iter() {
+        if !committed.iter().any(|value| value.same_item(item)) {
+            rebased.insert(item.clone());
+        }
+    }
+
     *pending = rebased;
 }
 
@@ -540,7 +572,7 @@ impl OperationSet {
 impl<T> AssignValue<T> for T {
     fn assign_to(self, field: &mut DraftField<T>) {
         field.value = self;
-        field.pending = false;
+        field.clear_operations();
     }
 }
 
@@ -548,7 +580,7 @@ impl<T> AssignValue<T> for Op<T> {
     fn assign_to(self, field: &mut DraftField<T>) {
         if let Op::Update(value) | Op::Adding(value) = self {
             field.value = value;
-            field.pending = true;
+            field.mark(Op::Update(()));
         }
     }
 }
@@ -591,7 +623,7 @@ where
     fn add_assign(&mut self, rhs: Op<T>) {
         if let Op::Update(value) = rhs {
             self.value += value;
-            self.pending = true;
+            self.mark(Op::Update(()));
         }
     }
 }
@@ -603,7 +635,7 @@ where
     fn sub_assign(&mut self, rhs: Op<T>) {
         if let Op::Update(value) = rhs {
             self.value -= value;
-            self.pending = true;
+            self.mark(Op::Update(()));
         }
     }
 }
@@ -781,7 +813,7 @@ pub use leptos::{
     new, store, ActionBody, ActionFactory, ActionFuture, ActionRunner, SharedActionRunner, Store,
     Transaction,
 };
-pub use liminal_macros::{item, routine, Store};
+pub use liminal_macros::{entity, item, routine, Store};
 pub use send_wrapper::SendWrapper;
 
 #[derive(Debug)]

@@ -269,6 +269,27 @@ pub fn derive_store(input: TokenStream) -> TokenStream {
             }
         })
     });
+    let pending_fields = fields.iter().map(|field| {
+        let name = field.ident.as_ref().unwrap();
+        let is_collection = match &field.ty {
+            syn::Type::Path(path) => path
+                .path
+                .segments
+                .last()
+                .is_some_and(|segment| segment.ident == "IndexSet" || segment.ident == "Vec"),
+            _ => false,
+        };
+        if is_collection {
+            quote! {
+                draft.#name.is_pending()
+                    || draft.#name.get().iter().any(|item| {
+                        ::liminal::LiminalItem::is_pending(item)
+                    })
+            }
+        } else {
+            quote! { draft.#name.is_pending() }
+        }
+    });
 
     let expanded = quote! {
         #[derive(Clone, Copy)]
@@ -298,7 +319,7 @@ pub fn derive_store(input: TokenStream) -> TokenStream {
             }
 
             fn has_pending(draft: &Self::Draft) -> bool {
-                false #(|| draft.#names.is_pending())*
+                false #(|| #pending_fields)*
             }
 
             fn view(committed: &Self, draft: &Self) -> Self::View {
@@ -321,7 +342,7 @@ pub fn derive_store(input: TokenStream) -> TokenStream {
 }
 
 #[proc_macro_attribute]
-pub fn item(_attr: TokenStream, input: TokenStream) -> TokenStream {
+pub fn entity(_attr: TokenStream, input: TokenStream) -> TokenStream {
     let mut item = parse_macro_input!(input as ItemStruct);
     let name = item.ident.clone();
     let (names, types) = match &item.fields {
@@ -338,7 +359,7 @@ pub fn item(_attr: TokenStream, input: TokenStream) -> TokenStream {
                 .collect::<Vec<_>>(),
         ),
         _ => {
-            return syn::Error::new_spanned(item, "liminal::item requires named fields")
+            return syn::Error::new_spanned(item, "liminal::entity requires named fields")
                 .to_compile_error()
                 .into()
         }
@@ -375,4 +396,10 @@ pub fn item(_attr: TokenStream, input: TokenStream) -> TokenStream {
         }
     }
     .into()
+}
+
+/// Backwards-compatible name for `#[liminal::entity]`.
+#[proc_macro_attribute]
+pub fn item(attr: TokenStream, input: TokenStream) -> TokenStream {
+    entity(attr, input)
 }

@@ -2,17 +2,28 @@ use indexmap::IndexSet;
 use liminal::Store;
 use std::hash::{Hash, Hasher};
 
-#[liminal::item]
+#[liminal::entity]
 #[derive(Clone)]
 pub struct Cat {
     pub id: String,
     pub name: String,
     pub image: String,
+    pub preferences: Preferences,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Preferences {
+    pub favourite: bool,
 }
 
 impl Cat {
     pub fn empty(id: String) -> Self {
-        Self::new(id, "—".into(), Placeholders::new().empty.into())
+        Self::new(
+            id,
+            "—".into(),
+            Placeholders::new().empty.into(),
+            Preferences { favourite: false },
+        )
     }
 }
 
@@ -57,7 +68,12 @@ mod tests {
     use liminal::DraftField;
 
     fn cat() -> Cat {
-        Cat::new("cat-1".into(), "Miso".into(), "cat.jpg".into())
+        Cat::new(
+            "cat-1".into(),
+            "Miso".into(),
+            "cat.jpg".into(),
+            Preferences { favourite: false },
+        )
     }
 
     #[test]

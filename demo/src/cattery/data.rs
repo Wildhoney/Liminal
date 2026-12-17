@@ -3,7 +3,7 @@ use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
 use serde::Deserialize;
 
-use super::model::Cat;
+use super::model::{Cat, Preferences};
 
 #[derive(Deserialize)]
 struct CatApiResponse {
@@ -11,7 +11,12 @@ struct CatApiResponse {
 }
 
 fn cat_from_response(id: String, response: CatApiResponse, name: &str) -> Cat {
-    Cat::new(id, name.into(), response.url)
+    Cat::new(
+        id,
+        name.into(),
+        response.url,
+        Preferences { favourite: false },
+    )
 }
 
 pub async fn get_cat(id: String) -> Result<Cat, String> {

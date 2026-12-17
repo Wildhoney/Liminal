@@ -19,6 +19,11 @@ pub fn App() -> impl IntoView {
         cats: indexmap::IndexSet::new(),
     });
     let actions = create(action);
+    let favourited = Signal::derive(view::read!(model
+        .cats
+        .iter()
+        .filter(|cat| cat.preferences.favourite)
+        .count()));
     let (ascending, set_ascending) = signal(true);
     let sort_name = move |_| {
         let next = ascending.get_untracked();
@@ -30,6 +35,7 @@ pub fn App() -> impl IntoView {
         <main>
             <Header
                 logo=placeholders.logo
+                favourited
                 on_add=actions.add
                 on_new=actions.new
             />
@@ -39,6 +45,7 @@ pub fn App() -> impl IntoView {
                     <colgroup>
                         <col class="cat-column" />
                         <col />
+                        <col class="favourite-column" />
                         <col class="action-column" />
                     </colgroup>
 
@@ -55,13 +62,20 @@ pub fn App() -> impl IntoView {
                                     {move || if ascending.get() { "↑" } else { "↓" }}
                                 </button>
                             </th>
+                            <th>"Favourite"</th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         {view::is!(model.cats.is_empty(), <Empty />)}
                         {view::read!(model.cats.into_iter().map(|cat| {
-                            view! { <CatRow cat on_adopt=actions.adopt /> }
+                            view! {
+                                <CatRow
+                                    cat
+                                    on_adopt=actions.adopt
+                                    on_favourite=actions.favourite
+                                />
+                            }
                         }).collect_view())}
                     </tbody>
                 </table>

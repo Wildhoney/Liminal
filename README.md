@@ -85,10 +85,10 @@ fn App() -> impl IntoView {
 
 ## Item operations
 
-Use `#[liminal::item]` for collection items that need optimistic operation markers:
+Use `#[liminal::entity]` for collection entities that need optimistic operation markers:
 
 ```rust
-#[liminal::item]
+#[liminal::entity]
 #[derive(Clone, PartialEq)]
 struct Cat {
     id: String,

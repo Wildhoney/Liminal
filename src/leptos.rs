@@ -168,15 +168,28 @@ where
 
     /// Commits an action's transactions and notifies subscribers once.
     pub fn commit_transactions(&self, transactions: Vec<Transaction<T>>) {
-        let mut committed = false;
+        let had_transactions = !transactions.is_empty();
+        let mut processes = Vec::new();
         for transaction in transactions {
-            if transaction.pending {
-                committed |= self.state.get().model.commit(transaction.process).is_some();
+            if !processes.contains(&transaction.process) {
+                processes.push(transaction.process);
+            }
+        }
+
+        // Resolve the final state of each process only after all synchronous
+        // segments have run. A later segment may have settled the process with
+        // `replace_for`, in which case committing an earlier optimistic
+        // annotation would resurrect stale state.
+        let mut committed = false;
+        for process in processes {
+            if self.state.get().model.draft_for(process).is_some() {
+                committed |= self.state.get().model.commit(process).is_some();
                 self.rebase_pending_snapshots();
             }
         }
+
         self.latest.set(None);
-        if committed {
+        if had_transactions && committed {
             self.refresh();
         }
     }
@@ -332,6 +345,17 @@ mod tests {
         count: i64,
         name: String,
         date: Option<String>,
+        user: User,
+    }
+
+    #[derive(Clone, PartialEq, Store)]
+    struct User {
+        profile: Profile,
+    }
+
+    #[derive(Clone, PartialEq, Store)]
+    struct Profile {
+        name: String,
     }
 
     fn block_on<F: Future>(mut future: F) -> F::Output {
@@ -362,6 +386,11 @@ mod tests {
             count: 0,
             name: "Miso".into(),
             date: None,
+            user: User {
+                profile: Profile {
+                    name: "Miso".into(),
+                },
+            },
         });
         let view = store.model();
 
@@ -384,5 +413,34 @@ mod tests {
         assert_eq!(store.draft().name, "Miso!!");
         assert_eq!(store.draft().date, Some("settled".into()));
         assert_eq!(view.count.get(), 2);
+    }
+
+    #[test]
+    fn nested_models_are_read_reactively_as_part_of_the_parent_field() {
+        let owner = Owner::new();
+        owner.set();
+
+        let store = new(Model {
+            count: 0,
+            name: "Miso".into(),
+            date: None,
+            user: User {
+                profile: Profile {
+                    name: "Miso".into(),
+                },
+            },
+        });
+        let view = store.model();
+
+        assert_eq!(view.user.get().profile.name, "Miso");
+
+        let mut action = store.action(routine! {
+            model.user.profile.name = "James".into();
+        });
+        block_on(action(String::new()));
+
+        assert_eq!(view.user.get().profile.name, "James");
+        assert_eq!(store.draft().user.profile.name, "James");
+        assert_eq!(store.refresh_count(), 1);
     }
 }
