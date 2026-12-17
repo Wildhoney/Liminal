@@ -9,6 +9,7 @@ use std::{future::Future, pin::Pin};
 pub type ActionFuture = Pin<Box<dyn Future<Output = ()> + 'static>>;
 pub type ActionBody<T> = Box<dyn FnMut(Store<T>, String) -> ActionFuture>;
 pub type ActionRunner = Box<dyn FnMut(String)>;
+pub type ActionFactory<T> = Box<dyn FnMut(ActionBody<T>) -> ActionRunner>;
 pub type SharedActionRunner = Arc<send_wrapper::SendWrapper<Rc<RefCell<ActionRunner>>>>;
 
 #[derive(Clone)]
@@ -273,18 +274,18 @@ where
     }
 }
 
-pub fn store<T>(initial: T) -> (T::View, impl FnMut(ActionBody<T>) -> ActionRunner)
+pub fn store<T>(initial: T) -> (T::View, ActionFactory<T>)
 where
     T: LiminalModel,
 {
     let store = create_store(initial);
     let model = store.model();
-    let action = move |mut body: ActionBody<T>| {
+    let action = Box::new(move |mut body: ActionBody<T>| {
         let store = store;
         Box::new(move |argument| {
             ::leptos::task::spawn_local(body(store, argument));
         }) as ActionRunner
-    };
+    });
     (model, action)
 }
 

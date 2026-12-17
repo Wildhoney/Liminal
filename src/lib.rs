@@ -242,6 +242,12 @@ macro_rules! sorting {
 }
 
 pub mod op {
+    pub use crate::{
+        adding as add, moving as r#move, pending, removing as remove, replacing as replace,
+        set_adding as adding, set_pending as pending_set, set_removing as removing,
+        set_updating as updating, sorting as sort, updating as update,
+    };
+
     pub mod is {
         pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
     }
@@ -349,7 +355,7 @@ impl<T> DraftField<T> {
 impl<T: LiminalItem> DraftField<Vec<T>> {
     /// Appends an item while preserving its hidden operation marker.
     ///
-    /// A marked item (for example `op::set::adding!(item)`) keeps the
+    /// A marked item (for example `op::adding!(item)`) keeps the
     /// collection draft optimistic without requiring a clone-and-assign cycle.
     pub fn push(&mut self, value: T) {
         self.pending |= value.is_pending();
@@ -448,10 +454,7 @@ where
     }
 
     pub fn remove(&mut self, item: T) -> Option<T> {
-        let position = self
-            .value
-            .iter()
-            .position(|current| current.same_item(&item))?;
+        let position = self.value.get_index_of(&item)?;
         if item.has_operation(Op::Removing) {
             self.pending = true;
             self.value.shift_remove_index(position);
@@ -775,7 +778,8 @@ impl<T> Field<T> {
 
 pub mod leptos;
 pub use leptos::{
-    new, store, ActionBody, ActionFuture, ActionRunner, SharedActionRunner, Store, Transaction,
+    new, store, ActionBody, ActionFactory, ActionFuture, ActionRunner, SharedActionRunner, Store,
+    Transaction,
 };
 pub use liminal_macros::{item, routine, Store};
 pub use send_wrapper::SendWrapper;

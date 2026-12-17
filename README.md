@@ -107,7 +107,7 @@ struct Cat {
     name: String,
 }
 
-model.cats.insert(op::set::adding!(Cat {
+model.cats.insert(op::adding!(Cat {
     id: view::id!(),
     name: "—".into(),
 }));
@@ -116,9 +116,9 @@ model.cats.insert(op::set::adding!(Cat {
 Read markers with `op::is` and set them with `op::set`:
 
 ```rust
-let pending = op::is::pending!(cat);
-let removing = op::is::removing!(cat);
-let cat = op::set::removing!(cat);
+let pending = op::pending!(cat);
+let removing = op::remove!(cat);
+let cat = op::removing!(cat);
 ```
 
 Markers can be combined without changing the item's business fields. They are intended for optimistic placeholders, disabled controls, and transition labels while the underlying action is in flight.
@@ -139,7 +139,7 @@ let store = liminal::new(Model {
     cats: indexmap::IndexSet::new(),
 });
 store.produce(|model| {
-    model.cats.insert(op::set::adding!(Cat::new(
+    model.cats.insert(op::adding!(Cat::new(
         liminal::id!(),
         "Pip".into(),
         "cat.jpg".into(),

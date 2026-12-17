@@ -4,7 +4,7 @@ mod model;
 
 mod components;
 
-use components::{cat::CatRow, empty::EmptyState, header::Header};
+use components::{cat::CatRow, empty::Empty, header::Header};
 use leptos::prelude::*;
 use liminal::store;
 use liminal::view;
@@ -18,15 +18,11 @@ pub fn App() -> impl IntoView {
     let (model, action) = store(Model {
         cats: indexmap::IndexSet::new(),
     });
-    let actions = create(action, placeholders);
-
-    let on_add = view::action!(actions.add);
-    let on_new = view::action!(actions.new);
-    let on_adopt = view::action!(actions.adopt, String);
+    let actions = create(action);
 
     view! {
         <main>
-            <Header logo=placeholders.logo on_add on_new />
+            <Header logo=placeholders.logo on_add=actions.add on_new=actions.new />
 
             <section class="cats">
                 <table>
@@ -44,9 +40,9 @@ pub fn App() -> impl IntoView {
                         </tr>
                     </thead>
                     <tbody>
-                        {view::is!(model.cats.is_empty(), <EmptyState />)}
+                        {view::is!(model.cats.is_empty(), <Empty />)}
                         {view::read!(model.cats.into_iter().map(|cat| {
-                            view! { <CatRow cat on_adopt=on_adopt /> }
+                            view! { <CatRow cat on_adopt=actions.adopt /> }
                         }).collect_view())}
                     </tbody>
                 </table>

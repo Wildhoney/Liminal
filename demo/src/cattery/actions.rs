@@ -1,57 +1,61 @@
 use gloo_timers::future::sleep;
+use leptos::prelude::Callback;
 use liminal::op;
 use liminal::view;
-use liminal::{ActionBody, ActionRunner, SharedActionRunner};
+use liminal::ActionFactory;
 use std::time::Duration;
 
-use crate::cattery::data::get_cat;
-use crate::cattery::model::{Cat, Model, Placeholders};
+use crate::cattery::data::get_cat as fetch_cat;
+use crate::cattery::model::{Cat, Model};
 
 pub struct Actions {
-    pub add: SharedActionRunner,
-    pub adopt: SharedActionRunner,
-    pub new: SharedActionRunner,
+    pub add: Callback<()>,
+    pub adopt: Callback<String>,
+    pub new: Callback<()>,
 }
 
-pub fn create(
-    mut action: impl FnMut(ActionBody<Model>) -> ActionRunner,
-    placeholders: Placeholders,
-) -> Actions {
-    let add = action(view::routine! {
+pub fn create(mut action: ActionFactory<Model>) -> Actions {
+    let add = view::action!(view::shared!(action(view::routine! {
         let id = view::id!();
 
-        model.cats.insert(op::set::adding!(Cat {
-            id: id.clone(),
-            name: "—".into(),
-            image: placeholders.empty.into(),
-        }));
+        model.cats.insert(op::adding!(Cat::empty(id.clone())));
 
-        let result = get_cat(id.clone()).await;
+        let result = fetch_cat(id.clone()).await;
         if let Ok(cat) = result {
             model.cats.update(cat, |a| a.id == id);
         } else {
-            model.cats.remove_where(|a| a.id == id);
+            if let Some(cat) = view::read!(model.cats)
+                .iter()
+                .find(|cat| cat.id == id)
+                .cloned()
+            {
+                model.cats.remove(cat);
+            }
         }
-    });
+    })));
 
-    let adopt = action(view::routine! { |id| {
-        model
-            .cats
-            .mark_where(liminal::Op::Removing, |existing| existing.id == id);
+    let adopt = view::action!(view::shared!(action(view::routine! { |id| {
+        if let Some(cat) = view::read!(model.cats)
+            .iter()
+            .find(|cat| cat.id == id)
+            .cloned()
+        {
+            model.cats.remove(op::removing!(cat));
+        }
 
         sleep(Duration::from_millis(500 + (js_sys::Math::random() * 2_000.0) as u64)).await;
-        model.cats.remove_where(|a| a.id == id);
-    } });
+        if let Some(cat) = view::read!(model.cats)
+            .iter()
+            .find(|cat| cat.id == id)
+            .cloned()
+        {
+            model.cats.remove(cat);
+        }
+    } })));
 
-    let new = action(view::routine! {
+    let new = view::action!(view::shared!(action(view::routine! {
         model.cats = indexmap::IndexSet::new();
-        sleep(Duration::from_secs(2)).await;
-        model.cats = indexmap::IndexSet::new();
-    });
+    })));
 
-    Actions {
-        add: view::shared!(add),
-        adopt: view::shared!(adopt),
-        new: view::shared!(new),
-    }
+    Actions { add, adopt, new }
 }
