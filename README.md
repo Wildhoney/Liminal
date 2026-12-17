@@ -146,6 +146,8 @@ cargo check --manifest-path demo/Cargo.toml --target wasm32-unknown-unknown
 
 The Leptos demo lives in `demo/` and uses the Cattery example to demonstrate optimistic additions, API resolution, and removal transitions.
 
+The Cattery name column has an icon-only sort control that toggles ascending and descending order while preserving the table layout.
+
 ## License
 
 MIT
