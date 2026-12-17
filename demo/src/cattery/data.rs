@@ -1,4 +1,6 @@
+use futures_util::future::{select, Either};
 use gloo_net::http::Request;
+use gloo_timers::future::TimeoutFuture;
 use serde::Deserialize;
 
 use super::model::Cat;
@@ -13,14 +15,23 @@ fn cat_from_response(id: String, response: CatApiResponse, name: &str) -> Cat {
 }
 
 pub async fn get_cat(id: String) -> Result<Cat, String> {
-    let mut response: Vec<CatApiResponse> =
-        Request::get("https://api.thecatapi.com/v1/images/search")
-            .send()
-            .await
+    let request = Request::get("https://api.thecatapi.com/v1/images/search").send();
+    let response = match select(
+        Box::pin(request),
+        Box::pin(async {
+            TimeoutFuture::new(5_000).await;
+        }),
+    )
+    .await
+    {
+        Either::Left((response, _)) => response
             .map_err(|error| error.to_string())?
             .json()
             .await
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.to_string())?,
+        Either::Right((_, _)) => return Err("The cat API request timed out".into()),
+    };
+    let mut response: Vec<CatApiResponse> = response;
     let response = response
         .pop()
         .ok_or_else(|| "The cat API returned no cats".to_owned())?;

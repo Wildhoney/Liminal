@@ -801,6 +801,7 @@ dependencies = [
 name = "liminal-demo"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "gloo-net",
  "gloo-timers",
  "indexmap",

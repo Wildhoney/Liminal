@@ -29,6 +29,8 @@ pub fn create(
         let result = get_cat(id.clone()).await;
         if let Ok(cat) = result {
             model.cats.update(cat, |a| a.id == id);
+        } else {
+            model.cats.remove_where(|a| a.id == id);
         }
     });
 

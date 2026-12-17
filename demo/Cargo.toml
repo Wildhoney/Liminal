@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 gloo-net = { version = "0.6", features = ["http"] }
 gloo-timers = { version = "0.3", features = ["futures"] }
+futures-util = "0.3"
 indexmap = "2.7"
 js-sys = "0.3"
 leptos = { version = "0.7", features = ["csr"] }
