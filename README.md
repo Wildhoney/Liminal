@@ -127,11 +127,9 @@ Pending annotations are ordered by their latest write. `.draft()` returns the ne
 rustup target add wasm32-unknown-unknown
 cargo test --workspace
 cargo check --manifest-path example/Cargo.toml --target wasm32-unknown-unknown
+pnpm install
+pnpm test:e2e
 ```
-
-The Leptos example lives in `example/` and uses the Cattery example to demonstrate optimistic additions, API resolution, and removal transitions.
-
-The Cattery name column has an icon-only sort control that toggles ascending and descending order while preserving the table layout.
 
 ## License
 

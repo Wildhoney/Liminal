@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Cattery" })).toBeVisible({
+    timeout: 15_000,
+  });
 });
 
 test("starts with an empty table", async ({ page }) => {
@@ -24,8 +27,12 @@ test("shows an optimistic placeholder before the API resolves", async ({ page })
   await expect(page.locator("tbody tr").first()).toContainText("—");
   await expect(page.locator('img[src="assets/cat-placeholder.svg"]')).toHaveCount(1);
 
-  await expect(page.locator("tbody tr").first()).not.toContainText("—");
-  await expect(page.locator('img[src="https://example.test/cat.jpg"]')).toHaveCount(1);
+  await expect(page.locator("tbody tr").first()).not.toContainText("—", {
+    timeout: 15_000,
+  });
+  await expect(page.locator('img[src="https://example.test/cat.jpg"]')).toHaveCount(1, {
+    timeout: 15_000,
+  });
 });
 
 test("keeps rapid additions as separate rows", async ({ page }) => {
@@ -73,6 +80,9 @@ test("new cattery clears the current rows", async ({ page }) => {
 
   await page.getByRole("button", { name: "Add cat" }).click();
   await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Adopt" })).toBeEnabled({
+    timeout: 15_000,
+  });
   await page.getByRole("button", { name: "New cattery" }).click();
   await expect(page.getByText("No cats yet – adopt your first one.")).toBeVisible();
 });

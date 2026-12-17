@@ -73,7 +73,7 @@ pub fn App() -> impl IntoView {
                         </tr>
                     </thead>
                     <tbody>
-                        {view::is!(model.cats.is_empty(), <Empty />)}
+                        {view::is!(view::read!(model.cats)().is_empty(), <Empty />)}
                         {view::read!(model.cats.into_iter().map(|cat| {
                             view! {
                                 <CatRow

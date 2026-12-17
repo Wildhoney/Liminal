@@ -176,7 +176,7 @@ where
             self.state.get().model.replace_for(process, draft);
             self.rebase_pending_snapshots();
         }
-        if refresh || !pending {
+        if refresh {
             self.refresh();
         }
         Transaction {
@@ -201,16 +201,15 @@ where
         // segments have run. A later segment may have settled the process with
         // `replace_for`, in which case committing an earlier optimistic
         // annotation would resurrect stale state.
-        let mut committed = false;
         for process in processes {
             if self.state.get().model.draft_for(process).is_some() {
-                committed |= self.state.get().model.commit(process).is_some();
+                self.state.get().model.commit(process);
                 self.rebase_pending_snapshots();
             }
         }
 
         self.latest.set(None);
-        if had_transactions && committed {
+        if had_transactions {
             self.refresh();
         }
     }
