@@ -32,6 +32,7 @@ impl Placeholders {
 mod tests {
     use super::*;
     use liminal::op;
+    use liminal::DraftField;
 
     fn cat() -> Cat {
         Cat::new("cat-1".into(), "Miso".into(), "cat.jpg".into())
@@ -58,5 +59,16 @@ mod tests {
         assert_eq!(marked.image, "cat.jpg");
         assert!(op::is::adding!(marked));
         assert!(op::is::removing!(marked));
+    }
+
+    #[test]
+    fn marked_items_can_be_pushed_without_reassigning_the_collection() {
+        let mut cats = DraftField::new(Vec::new());
+        cats.add(op::set::adding!(cat()));
+
+        assert!(cats.is_pending());
+        assert_eq!(cats.get().len(), 1);
+        let item = cats.get().first().unwrap().clone();
+        assert!(op::is::adding!(item));
     }
 }

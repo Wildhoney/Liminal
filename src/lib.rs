@@ -312,6 +312,25 @@ impl<T> DraftField<T> {
     }
 }
 
+impl<T: LiminalItem> DraftField<Vec<T>> {
+    /// Appends an item while preserving its hidden operation marker.
+    ///
+    /// A marked item (for example `op::set::adding!(item)`) keeps the
+    /// collection draft optimistic without requiring a clone-and-assign cycle.
+    pub fn push(&mut self, value: T) {
+        self.pending |= value.is_pending();
+        self.value.push(value);
+    }
+
+    pub fn add(&mut self, value: T) {
+        self.push(value);
+    }
+
+    pub fn remove(&mut self, index: usize) -> T {
+        self.value.remove(index)
+    }
+}
+
 pub trait AssignValue<T> {
     fn assign_to(self, field: &mut DraftField<T>);
 }
@@ -647,5 +666,19 @@ mod tests {
         let removed = field.try_update(|values| values.pop());
         field.update(|values| *values = vec![removed.unwrap(), 5]);
         assert_eq!(*field, vec![4, 5]);
+    }
+
+    #[test]
+    fn operation_set_deduplicates_markers_and_tracks_each_kind() {
+        let mut operations = OperationSet::new();
+        operations.insert(Op::Adding(()));
+        operations.insert(Op::Adding(()));
+        operations.insert(Op::Removing);
+
+        assert!(operations.contains(Op::Adding(())));
+        assert!(operations.contains(Op::Removing));
+        assert!(!operations.contains(Op::Update(())));
+        assert!(!operations.is_empty());
+        assert_eq!(operations.values.len(), 2);
     }
 }

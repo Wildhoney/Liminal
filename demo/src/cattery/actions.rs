@@ -18,14 +18,12 @@ pub fn create(
     placeholders: Placeholders,
 ) -> Actions {
     let add = action(view::routine! {
-        let mut cats = view::read!(model.cats).to_vec();
         let id = view::id!();
-        cats.push(op::set::adding!(Cat {
+        model.cats.add(op::set::adding!(Cat {
             id: id.clone(),
             name: "—".into(),
             image: placeholders.placeholder.into(),
         }));
-        model.cats = cats;
 
         let result = get_cat(id.clone()).await;
         let mut cats = view::read!(model.cats).to_vec();
