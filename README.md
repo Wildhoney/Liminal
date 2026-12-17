@@ -1,22 +1,24 @@
 <p align="center">
-  <img src="media/liminal-logo.png" alt="Liminal hummingbird logo" width="620">
+  <img src="media/liminal-state-layers.png" alt="Liminal hummingbird logo" width="360">
 </p>
 
-Liminal keeps ordinary committed data separate from pending annotations. Its `.draft()` view returns the most recently annotated pending value, falling back to the committed value when no pending annotations remain.
+<p align="center"><small>Reactive Rust state for overlapping optimistic updates.</small></p>
+
+Liminal keeps committed state and pending intent side by side. A `routine!` is split at each `await`, and every synchronous segment is applied as one atomic refresh.
 
 ## Getting started
 
 ```toml
 [dependencies]
 liminal = "0.1"
-web-sys = { version = "0.3", features = ["console"] }
+leptos = { version = "0.7", features = ["csr"] }
 ```
 
 ```rust
+use gloo_timers::future::sleep;
 use leptos::prelude::*;
-use liminal::{store, Op, Store};
-use liminal::view;
-use liminal::op;
+use liminal::{op, store, view, Op, Store};
+use std::time::Duration;
 
 #[derive(Clone, PartialEq, Store)]
 struct Model {
@@ -32,63 +34,55 @@ fn App() -> impl IntoView {
     });
 
     let increment = action(view::routine! {
-        op::updating!(model.count + 1);
-        op::updating!(model.date = Some(now()));
+        model.count += Op::Update(1);
+        model.date = Some("pending".into());
 
         sleep(Duration::from_secs(10)).await;
-        model.date = Some(now());
+
+        model.count += 1;
+        model.date = Some("settled".into());
     });
 
     let decrement = action(view::routine! {
-        op::updating!(model.count - 1);
-        op::updating!(model.date = Some(now()));
+        model.count -= Op::Update(1);
+        model.date = Some("pending".into());
 
         sleep(Duration::from_secs(10)).await;
-        model.date = Some(now());
+
+        model.count -= 1;
+        model.date = Some("settled".into());
     });
 
-    let date = view::read!(model.date);
     Effect::new(move |_| {
-        if let Some(date) = date() {
+        if let Some(date) = view::read!(model.date)() {
             web_sys::console::log_1(&format!("Liminal date changed: {date}").into());
         }
     });
 
     view! {
-        <div>
-            <h1>"Liminal"</h1>
-            <small>"One reality. Many intentions."</small>
-        </div>
-
-        <button on:click=decrement disabled=op::updating!(model.count)>
+        <button on:click=decrement disabled=op::update!(model.count)>
             "-"
         </button>
 
         <p>
             {view::read!(model.count)}
-            {view::is!(op::updating!(model.count), <span class="spinner">"⟳"</span>)}
+            {view::is!(op::update!(model.count), <span>" pending"</span>)}
         </p>
 
-        {view::is!(model.date.is_some(), <p>"Date: " {view::read!(model.date.map(|date| HumanTime::from(DateTime::parse_from_rfc3339(&date).unwrap()).to_string()).unwrap_or_default())}</p>)}
+        {view::is!(model.date.is_some(), <p>"Date: " {view::read!(model.date.unwrap_or_default())}</p>)}
 
-        <button on:click=increment disabled=op::updating!(model.count)>
+        <button on:click=increment disabled=op::update!(model.count)>
             "+"
         </button>
     }
 }
 ```
 
-The Leptos store is the primary API. `store(...)` returns a reactive model view and an action factory. `routine!` partitions an async routine at each `await`, so every synchronous segment is applied atomically:
+`store(...)` returns the reactive model view and an action factory. `routine!` receives the current model for each segment, so updates after an `await` do not reuse a stale snapshot. `Op::Update(value)` is optimistic; a normal assignment or update changes the committed model.
 
-```bash
-rustup target add wasm32-unknown-unknown
-cargo check --manifest-path demo/Cargo.toml --target wasm32-unknown-unknown
-npx playwright test
-```
+## Item operations
 
-### Item operation markers
-
-Use `#[liminal::item]` for values that need optimistic item-level state. The macro adds a hidden operation set to the generated type; callers continue to work with the declared fields as ordinary Rust values:
+Use `#[liminal::item]` for collection items that need optimistic operation markers:
 
 ```rust
 #[liminal::item]
@@ -99,89 +93,56 @@ struct Cat {
 }
 
 model.cats.insert(op::adding!(Cat {
-    id: view::id!(),
+    id: liminal::id!(),
     name: "—".into(),
 }));
 ```
 
-Read markers with `op::is` and set them with `op::set`:
+The flattened operation macros distinguish setting a marker from reading it:
 
 ```rust
-let pending = op::pending!(cat);
-let removing = op::remove!(cat);
-let cat = op::removing!(cat);
+op::adding!(cat); // mark an item as being added
+op::add!(cat);    // check the adding marker
+
+op::removing!(cat);
+op::remove!(cat);
+
+op::updating!(value);
+op::update!(value);
 ```
 
-Markers can be combined without changing the item's business fields. They are intended for optimistic placeholders, disabled controls, and transition labels while the underlying action is in flight.
+Markers are useful for optimistic placeholders, disabled controls, and transition labels. The older `op::set::*` and `op::is::*` namespaces remain available for compatibility.
 
-The cattery demo uses this API for optimistic placeholders and adoption transitions. Run it with `trunk serve` from `demo/`, or run the Playwright suite from the repository root for the browser regression coverage.
+## Semantics
 
-`produce!` always creates its draft when it is called. Do not read a value before an `await` and assign that snapshot later; mutate the current draft instead:
+Pending annotations are ordered by their latest write. `.draft()` returns the newest pending value and falls back to the committed value when no annotations remain. Resolving the newest annotation reveals the previous pending value rather than discarding it.
 
-```rust
-sleep(Duration::from_secs(10)).await;
-liminal::produce!(store, |model| model.name.push('!'));
-```
-
-That block observes every update that settled during the sleep. The macro cannot make an arbitrary captured value fresh, so assigning a pre-read `name` is intentionally not the safe form.
+For a lower-level store, use `liminal::new(...)`:
 
 ```rust
 let store = liminal::new(Model {
-    cats: indexmap::IndexSet::new(),
+    count: 0,
+    date: None,
 });
+
 store.produce(|model| {
-    model.cats.insert(op::adding!(Cat::new(
-        liminal::id!(),
-        "Pip".into(),
-        "cat.jpg".into(),
-    )));
+    model.count += 1;
 });
 
-store.draft();        // latest pending snapshot
-store.settle();       // committed value changes and signals refresh
+store.draft();
+store.settle();
 ```
 
-## Resolution order
+## Development
 
-| Action | Committed | `.draft()` | Pending |
-| --- | ---: | ---: | --- |
-| Initial state | 30 | 30 | — |
-| A annotates 31 | 30 | 31 | A |
-| B annotates 32 | 30 | 32 | A, B |
-| B resolves to 32 | 32 | 31 | A |
-| A rolls back | 32 | 32 | — |
-
-Notice that `.draft()` returns 31 after B resolves because A is still pending, even though the committed value is now 32.
-
-## API
-
-```rust
-store.model();                                    // reactive model view
-store.draft();                                     // latest pending snapshot
-store.pending();                                   // any pending annotation
-store.produce(|model| { /* mutate the model */ });
-store.produce_with(Op::Replace, |model| { /* mutate the model */ });
-store.settle();                                    // resolve the latest annotation
+```bash
+rustup target add wasm32-unknown-unknown
+cargo test --workspace
+cargo check --manifest-path demo/Cargo.toml --target wasm32-unknown-unknown
 ```
 
-The registry is an ordered `IndexMap<ProcessId, Annotation<T>>`. When a process annotates the same field again, its entry is removed and reinserted, so ordering reflects the latest annotation rather than process creation time.
+The Leptos demo lives in `demo/` and uses the Cattery example to demonstrate optimistic additions, API resolution, and removal transitions.
 
-The demo uses `chrono-humanize` to format timestamps at the view boundary:
-
-```rust
-view::read!(model.date.map(|date| HumanTime::from(DateTime::parse_from_rfc3339(&date).unwrap()).to_string()).unwrap_or_default())
-// "just now", "2 seconds ago", "3 minutes ago", ...
-```
-
-## About
-
-Liminal is a small Rust exploration of typed, reactive annotation state for optimistic UI and overlapping asynchronous work.
-
-### Topics
-
-`rust` `leptos` `state-management` `optimistic-updates` `reactive` `transactions`
-
-### License
+## License
 
 MIT
-
