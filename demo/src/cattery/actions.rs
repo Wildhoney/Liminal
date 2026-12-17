@@ -20,13 +20,14 @@ pub fn create(
     let add = action(view::routine! {
         let id = view::id!();
 
-        op::set::adding!(model.cats, Cat {
+        op::list::add!(model.cats, op::set::adding! Cat {
             id: id.clone(),
             name: "—".into(),
             image: placeholders.empty.into(),
         });
 
-        if let Ok(cat) = get_cat(id.clone()).await {
+        let result = get_cat(id.clone()).await;
+        if let Ok(cat) = result {
             model.cats.update(cat, |existing| existing.id == id);
         }
     });
