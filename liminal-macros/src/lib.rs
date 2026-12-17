@@ -257,6 +257,18 @@ pub fn derive_store(input: TokenStream) -> TokenStream {
         .map(|field| field.ident.as_ref().unwrap())
         .collect();
     let types: Vec<_> = fields.iter().map(|field| &field.ty).collect();
+    let rebase_fields = fields.iter().filter_map(|field| {
+        let name = field.ident.as_ref()?;
+        let syn::Type::Path(path) = &field.ty else {
+            return None;
+        };
+        let segment = path.path.segments.last()?;
+        (segment.ident == "IndexSet").then(|| {
+            quote! {
+                ::liminal::rebase_index_set(&committed.#name, &mut pending.#name);
+            }
+        })
+    });
 
     let expanded = quote! {
         #[derive(Clone, Copy)]
@@ -297,6 +309,10 @@ pub fn derive_store(input: TokenStream) -> TokenStream {
 
             fn update_view(view: &Self::View, committed: &Self, draft: &Self) {
                 #(view.#names.update(draft.#names.clone(), committed.#names != draft.#names);)*
+            }
+
+            fn rebase_pending(committed: &Self, pending: &mut Self) {
+                #(#rebase_fields)*
             }
         }
     };

@@ -153,6 +153,7 @@ where
             self.latest.set(Some(process));
         } else {
             self.state.get().model.replace_for(process, draft);
+            self.rebase_pending_snapshots();
         }
         if refresh || !pending {
             self.refresh();
@@ -170,6 +171,7 @@ where
         for transaction in transactions {
             if transaction.pending {
                 committed |= self.state.get().model.commit(transaction.process).is_some();
+                self.rebase_pending_snapshots();
             }
         }
         self.latest.set(None);
@@ -180,6 +182,7 @@ where
 
     fn commit_process(&self, process: ProcessId) -> Option<T> {
         let result = self.state.get().model.commit(process);
+        self.rebase_pending_snapshots();
         if self.latest.get() == Some(process) {
             self.latest.set(None);
         }
@@ -215,6 +218,12 @@ where
         self.pending_signal.set(field.pending());
         let view = self.view_signal.get();
         T::update_view(&view, &committed, &draft);
+    }
+
+    fn rebase_pending_snapshots(&self) {
+        let field = self.state.get().model.clone();
+        let committed = field.get();
+        field.rebase_pending(&committed, T::rebase_pending);
     }
 }
 

@@ -394,7 +394,13 @@ where
     /// Inserts an item without changing the order of an existing identity.
     pub fn insert(&mut self, value: T) -> bool {
         self.pending |= value.is_pending();
-        self.value.insert(value)
+        if let Some(position) = self.value.get_index_of(&value) {
+            self.value.shift_remove_index(position);
+            self.value.shift_insert(position, value);
+            false
+        } else {
+            self.value.insert(value)
+        }
     }
 
     pub fn update_where<F>(&mut self, value: T, predicate: F)
@@ -447,6 +453,24 @@ where
         let position = self.value.iter().position(predicate)?;
         self.value.shift_remove_index(position)
     }
+}
+
+pub fn rebase_index_set<T>(committed: &IndexSet<T>, pending: &mut IndexSet<T>)
+where
+    T: LiminalItem + Eq + std::hash::Hash,
+{
+    let committed: Vec<T> = committed.iter().cloned().collect();
+    let rebased = pending
+        .iter()
+        .map(|item| {
+            committed
+                .iter()
+                .find(|value| value.same_item(item))
+                .cloned()
+                .unwrap_or_else(|| item.clone())
+        })
+        .collect();
+    *pending = rebased;
 }
 
 pub trait AssignValue<T> {
@@ -611,6 +635,7 @@ pub trait LiminalModel: Clone + Send + Sync + 'static {
     fn has_pending(draft: &Self::Draft) -> bool;
     fn view(committed: &Self, draft: &Self) -> Self::View;
     fn update_view(view: &Self::View, committed: &Self, draft: &Self);
+    fn rebase_pending(committed: &Self, pending: &mut Self);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -697,6 +722,16 @@ impl<T> Field<T> {
         let annotation = self.pending.write().unwrap().shift_remove(&process)?;
         *self.committed.write().unwrap() = annotation.value.clone();
         Some(annotation.value)
+    }
+
+    pub fn rebase_pending<F>(&self, committed: &T, rebase: F)
+    where
+        F: Fn(&T, &mut T),
+    {
+        let mut pending = self.pending.write().unwrap();
+        for annotation in pending.values_mut() {
+            rebase(committed, &mut annotation.value);
+        }
     }
 
     pub fn replace(&self, value: T) {

@@ -3,11 +3,17 @@ use liminal::Store;
 use std::hash::{Hash, Hasher};
 
 #[liminal::item]
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct Cat {
     pub id: String,
     pub name: String,
     pub image: String,
+}
+
+impl PartialEq for Cat {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
 }
 
 impl Eq for Cat {}
@@ -15,8 +21,6 @@ impl Eq for Cat {}
 impl Hash for Cat {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.id.hash(state);
-        self.name.hash(state);
-        self.image.hash(state);
     }
 }
 
@@ -97,6 +101,19 @@ mod tests {
         assert_eq!(cats.get().first().unwrap().name, "Juniper");
         let item = cats.get().first().unwrap().clone();
         assert!(!op::is::pending!(item));
+    }
+
+    #[test]
+    fn index_set_identity_is_only_the_cat_id() {
+        let mut cats = DraftField::new(IndexSet::new());
+        cats.insert(cat());
+
+        let mut replacement = cat();
+        replacement.name = "Juniper".into();
+        cats.insert(replacement);
+
+        assert_eq!(cats.get().len(), 1);
+        assert_eq!(cats.get().first().unwrap().name, "Juniper");
     }
 
     #[test]

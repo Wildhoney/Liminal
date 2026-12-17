@@ -13,7 +13,8 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   webServer: {
-    command: "PATH=\"$HOME/.cargo/bin:$PATH\" trunk serve --address 127.0.0.1 --port 8080",
+    command:
+      "PATH=\"$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH\" trunk build --dist dist && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist",
     cwd: "demo",
     url: "http://127.0.0.1:8080",
     reuseExistingServer: !process.env.CI,
