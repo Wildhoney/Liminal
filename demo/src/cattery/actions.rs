@@ -27,18 +27,14 @@ pub fn create(
         });
 
         let result = get_cat(id.clone()).await;
-        if let Ok(cat) = result {
-            model.cats.update(cat, |existing| existing.id == id);
-        }
+        op::list::update!(model.cats, result, |a| a.id == id);
     });
 
     let adopt = action(view::routine! { |id| {
-        op::set::removing!(model.cats, cat, |existing| existing.id == id);
+        op::list::remove!(model.cats, op::set::removing! cat, |existing| existing.id == id);
 
         sleep(Duration::from_millis(500 + (js_sys::Math::random() * 2_000.0) as u64)).await;
-        if let Some(cat) = view::read!(model.cats).into_iter().find(|cat| cat.id == id) {
-            model.cats.remove(cat);
-        }
+        op::list::remove!(model.cats, cat, |a| a.id == id);
     } });
 
     let new = action(view::routine! {

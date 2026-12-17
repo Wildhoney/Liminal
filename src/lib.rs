@@ -226,6 +226,10 @@ macro_rules! sorting {
 }
 
 pub mod op {
+    pub mod list {
+        pub use crate::{list_add as add, list_remove as remove, list_update as update};
+    }
+
     pub mod is {
         pub use crate::{adding, moving, pending, removing, replacing, sorting, updating};
     }
@@ -236,6 +240,37 @@ pub mod op {
             set_updating as updating,
         };
     }
+}
+
+#[macro_export]
+macro_rules! list_add {
+    ($model:ident.$field:ident, op::set::adding! $ty:ident { $( $member:ident $( : $value:expr )? ),* $(,)? }) => {
+        $model.$field.add($crate::set_adding!($ty { $( $member $( : $value )? ),* }))
+    };
+    ($model:ident.$field:ident, $item:expr) => {
+        $model.$field.add($item)
+    };
+}
+
+#[macro_export]
+macro_rules! list_update {
+    ($model:ident.$field:ident, $result:expr, |$item:ident| $predicate:expr) => {
+        if let Ok($item) = $result {
+            $model.$field.update_where($item, |$item| $predicate);
+        }
+    };
+}
+
+#[macro_export]
+macro_rules! list_remove {
+    ($model:ident.$field:ident, op::set::removing! $item:ident, |$existing:ident| $predicate:expr) => {
+        $model
+            .$field
+            .mark_where($crate::Op::Removing, |$existing| $predicate)
+    };
+    ($model:ident.$field:ident, $item:ident, |$existing:ident| $predicate:expr) => {
+        $model.$field.remove_where(|$existing| $predicate)
+    };
 }
 
 pub mod view {
@@ -376,6 +411,14 @@ impl<T: LiminalItem> DraftField<Vec<T>> {
         } else {
             Some(self.value.remove(position))
         }
+    }
+
+    pub fn remove_where<F>(&mut self, predicate: F) -> Option<T>
+    where
+        F: FnMut(&T) -> bool,
+    {
+        let position = self.value.iter().position(predicate)?;
+        Some(self.value.remove(position))
     }
 }
 

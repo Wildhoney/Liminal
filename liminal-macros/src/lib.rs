@@ -1,5 +1,5 @@
 use proc_macro::TokenStream;
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, ToTokens};
 use syn::visit_mut::VisitMut;
 use syn::{
     parse_macro_input, parse_quote, Block, Data, DeriveInput, Expr, Fields, Ident, ItemStruct, Stmt,
@@ -101,7 +101,15 @@ fn uses_ident(statement: &Stmt, ident: &Ident) -> bool {
         found: false,
     };
     syn::visit::Visit::visit_stmt(&mut visitor, statement);
-    visitor.found
+    visitor.found || tokens_use_ident(statement.to_token_stream(), ident)
+}
+
+fn tokens_use_ident(tokens: proc_macro2::TokenStream, ident: &Ident) -> bool {
+    tokens.into_iter().any(|token| match token {
+        proc_macro2::TokenTree::Ident(candidate) => candidate == *ident,
+        proc_macro2::TokenTree::Group(group) => tokens_use_ident(group.stream(), ident),
+        _ => false,
+    })
 }
 
 /// Build an async action whose synchronous sections are each one transaction.
