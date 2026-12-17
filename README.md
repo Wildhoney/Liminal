@@ -77,6 +77,7 @@ fn App() -> impl IntoView {
             {view::read!(model.count)}
             {view::is!(op::updating!(model.count), <span class="spinner">"⟳"</span>)}
         </p>
+
         {view::is!(model.date.is_some(), <p>"Date: " {view::read!(model.date.map(|date| HumanTime::from(DateTime::parse_from_rfc3339(&date).unwrap()).to_string()).unwrap_or_default())}</p>)}
 
         <button on:click=increment disabled=op::updating!(model.count)>

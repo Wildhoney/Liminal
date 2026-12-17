@@ -35,6 +35,22 @@ macro_rules! handler {
 }
 
 #[macro_export]
+macro_rules! action {
+    ($action:expr) => {{
+        let action = ($action).clone();
+        ::leptos::prelude::Callback::new(move |_| {
+            ((**action).borrow_mut())(String::new());
+        })
+    }};
+    ($action:expr, $argument:ty) => {{
+        let action = ($action).clone();
+        ::leptos::prelude::Callback::new(move |value: $argument| {
+            ((**action).borrow_mut())(value);
+        })
+    }};
+}
+
+#[macro_export]
 macro_rules! shared {
     ($action:expr) => {
         ::std::sync::Arc::new($crate::SendWrapper::new(::std::rc::Rc::new(
@@ -239,7 +255,7 @@ pub mod op {
 }
 
 pub mod view {
-    pub use crate::{handler, id, is, read, routine, shared};
+    pub use crate::{action, handler, id, is, read, routine, shared};
 }
 
 #[macro_export]

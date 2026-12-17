@@ -20,20 +20,9 @@ pub fn App() -> impl IntoView {
     });
     let actions = create(action, placeholders);
 
-    let add = actions.add.clone();
-    let on_add = Callback::new(move |_| {
-        ((**add).borrow_mut())(String::new());
-    });
-
-    let new = actions.new.clone();
-    let on_new = Callback::new(move |_| {
-        ((**new).borrow_mut())(String::new());
-    });
-
-    let adopt = actions.adopt.clone();
-    let on_adopt = Callback::new(move |id: String| {
-        ((**adopt).borrow_mut())(id);
-    });
+    let on_add = view::action!(actions.add);
+    let on_new = view::action!(actions.new);
+    let on_adopt = view::action!(actions.adopt, String);
 
     view! {
         <main>
